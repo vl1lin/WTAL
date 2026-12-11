@@ -428,7 +428,7 @@ export function ChartSettingsDialog({ chartId }: { chartId: string }) {
       <div className="flex-dialog">
         <div className="col gap">
           <label className="lbl">Название<input className="input" value={c.name} onChange={(e) => set({ name: e.target.value })} /></label>
-          {c.kind !== "columns" && <FlexFields c={c} set={set} />}
+          {c.kind !== "columns" && c.kind !== "generalized" && c.kind !== "combined" && <FlexFields c={c} set={set} />}
           <fieldset>
             <legend>Диапазоны осей</legend>
             <div className="range-grid">

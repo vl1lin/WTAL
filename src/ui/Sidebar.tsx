@@ -63,6 +63,7 @@ export function Sidebar() {
   const st = useApp.getState();
   const T = (t: Tool) => ({ active: tool === t, onClick: () => st.setTool(t) });
   const noStudy = !studyId;
+  const canCombine = useApp((s) => s.project.studies.filter((study) => !study.isMain && !study.isBuilder).length >= 2);
   // Главная страница: только «График», «Данные» (+ создать исследование), «Таблица».
   const isMain = useApp((s) => Boolean(s.project.studies.find((x) => x.id === s.activeStudyId)?.isMain));
   // Свёрнутое состояние панели запоминается в браузере.
@@ -210,6 +211,8 @@ export function Sidebar() {
         <ToolBtn icon="history" label="История" disabled={noStudy} onClick={() => add("history")} title={CHART_NAMES.history} />
         <ToolBtn icon="rates" label="Дебиты" disabled={noStudy} onClick={() => add("rates")} title={CHART_NAMES.rates} />
         <ToolBtn icon="combo" label="Давление и дебит" disabled={noStudy} onClick={() => add("combo")} title="Давление сверху, дебит снизу, общая ось времени" />
+        <ToolBtn icon="generalized" label="Обобщённый" title={CHART_NAMES.generalized} disabled={noStudy} onClick={() => add("generalized")} />
+        <ToolBtn icon="combined" label="Совмещённый" title={CHART_NAMES.combined} disabled={!canCombine} onClick={() => st.setDialog({ kind: "combinedChart" })} />
         <ToolBtn icon="custom" label="Произв." title="Произвольный график (функция времени, суперпозиция)" disabled={noStudy} onClick={() => st.setDialog({ kind: "flex" })} />
         <ToolBtn icon="columns" label="Столбцы" title="График по столбцам таблицы" disabled={noStudy} onClick={() => st.setDialog({ kind: "columnsChart" })} />
         <ToolBtn

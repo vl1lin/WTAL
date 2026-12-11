@@ -123,13 +123,13 @@ function SingleHost({ chart }: { chart: ChartDef }) {
   const selectedLine = useApp((s) => s.selectedLine);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const studiesKey = useMemo(
-    () => studies.filter((s) => s.id === chart.studyId || chart.overlayStudyIds?.includes(s.id)),
-    [studies, chart.studyId, chart.overlayStudyIds],
+    () => studies.filter((s) => s.id === chart.studyId || chart.overlayStudyIds?.includes(s.id) || chart.continuationStudyIds?.includes(s.id)),
+    [studies, chart.studyId, chart.overlayStudyIds, chart.continuationStudyIds],
   );
   const data = useMemo(
     () => buildChartData(chart, { studies: studiesKey }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chart.kind, chart.timeFn, chart.superposition, chart.yFn, chart.normalizeByRate, chart.derivL, chart.xColumn, chart.yColumns, chart.rows, chart.overlayStudyIds, chart.studyId, chart.xLog, chart.yLog, chart.seriesStyle, studiesKey],
+    [chart.kind, chart.timeFn, chart.superposition, chart.yFn, chart.normalizeByRate, chart.derivL, chart.xColumn, chart.yColumns, chart.rows, chart.overlayStudyIds, chart.continuationStudyIds, chart.studyId, chart.xLog, chart.yLog, chart.seriesStyle, studiesKey],
   );
   const selected = useMemo(() => new Set(sel ?? []), [sel]);
   const st = useApp.getState();

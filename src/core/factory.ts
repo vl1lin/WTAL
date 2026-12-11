@@ -28,6 +28,8 @@ export const CHART_NAMES: Record<ChartKind, string> = {
   combo: "Давление и дебит",
   flex: "Произвольный",
   columns: "По столбцам",
+  generalized: "Обобщённый график",
+  combined: "Совмещённый график",
 };
 
 /**

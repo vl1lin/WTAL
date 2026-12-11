@@ -26,6 +26,7 @@ import {
   rateEvents,
   superposedTime,
 } from "../core/welltest";
+import { generalizedPoints } from "../core/generalized";
 import { fromSI, unitLabel, dimensionOfQuantity } from "../core/units";
 
 export interface SeriesPoint {
@@ -179,6 +180,10 @@ export function buildChartDataAllSeries(chart: ChartDef, project: Pick<Project, 
 function buildChartDataUnstyled(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
   const data = buildChartDataRaw(chart, project);
   if (data.warning || chart.kind === "columns" || chart.kind === "rates" || chart.kind === "combo") return data;
+  if (chart.kind === "generalized" || chart.kind === "combined") {
+    const onAxes = data.series.some((s) => s.points.some((p) => (!chart.xLog || p.x > 0) && (!chart.yLog || p.y > 0)));
+    return onAxes ? data : { ...data, warning: "Нет положительных точек для выбранных логарифмических осей." };
+  }
   // Пустой график — объяснить почему, а не показывать пустоту.
   const ok = (v: number, log: boolean): boolean => Number.isFinite(v) && (!log || v > 0);
   const visible = data.series.some((s) => s.studyId === chart.studyId && s.points.some((p) => ok(p.x, chart.xLog) && ok(p.y, chart.yLog)));
@@ -213,9 +218,40 @@ function diagnoseEmpty(chart: ChartDef, study: Study): string {
 
 const fmtH = (s: number): string => String(Number((s / 3600).toPrecision(5))).replace(".", ",");
 
+function generalizedChartData(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
+  const xLabel = "Накопленное время, ч";
+  const yLabel = `Накопленное Δp/q, ${ATM_PER_M3D}`;
+  const studyIds = chart.kind === "combined" ? [...new Set([chart.studyId, ...(chart.continuationStudyIds ?? [])])] : [chart.studyId];
+  const empty = (warning: string): ChartData => ({ series: [], xLabel, yLabel, warning });
+  if (chart.kind === "combined" && studyIds.length < 2) return empty("Для совмещённого графика нужны хотя бы два исследования.");
+
+  const series: Series[] = [];
+  const pressureRateFactor = fromSI(1, "pressure", "atm") / fromSI(1, "rate", "m3/d");
+  let offsetX = 0;
+  let offsetY = 0;
+  for (const id of studyIds) {
+    const study = project.studies.find((s) => s.id === id);
+    if (!study) return empty("Одно из исследований совмещённого графика удалено. Создайте график с актуальным списком.");
+    const result = generalizedPoints(baseData(study, sheetOf(study)), study.rateBeforeM3s);
+    if (!result.points) return empty(`«${study.name}». ${result.error}`);
+    const points = result.points.map((p) => ({
+      x: offsetX + fromSI(p.time_s, "time", "h"),
+      y: offsetY + p.normalizedPressure * pressureRateFactor,
+      row: p.row,
+    }));
+    const color = series.length === 0 ? COLORS.dp : COLORS.overlay[(series.length - 1) % COLORS.overlay.length]!;
+    series.push({ key: `generalized:${id}`, name: study.name, color, marker: "line", studyId: id, points });
+    const last = points[points.length - 1]!;
+    offsetX = last.x;
+    offsetY = last.y;
+  }
+  return { series, xLabel, yLabel };
+}
+
 function buildChartDataRaw(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
   const study = project.studies.find((s) => s.id === chart.studyId);
   if (!study) return { series: [], xLabel: "", yLabel: "", warning: "Исследование удалено" };
+  if (chart.kind === "generalized" || chart.kind === "combined") return generalizedChartData(chart, project);
   const sheet = sheetOf(study);
   const rowsAllowed = chart.rows ? new Set(chart.rows) : null;
   const pLabel = (dp: boolean, norm: boolean): string =>

@@ -79,7 +79,7 @@ export type TimeFn = "dt" | "log" | "sqrt" | "qrt" | "invsqrt";
 export type Superposition = "none" | "buildup" | "multirate" | "agarwal";
 
 /** combo — два графика в одном окне: давление сверху, дебит снизу, общая ось времени. */
-export type ChartKind = "loglog" | "semilog" | "history" | "rates" | "combo" | "flex" | "columns";
+export type ChartKind = "loglog" | "semilog" | "history" | "rates" | "combo" | "flex" | "columns" | "generalized" | "combined";
 
 /** Вид линии тренда. "axis" — прямая в текущих осях (наклон на log-log = показатель степени). */
 export type FitType = "axis" | "linear" | "power" | "log" | "exp" | "poly";
@@ -162,6 +162,8 @@ export interface ChartDef {
   rows?: number[];
   /** Дополнительные исследования для наложения (только log-log производные). */
   overlayStudyIds?: string[];
+  /** Исследования после первого (studyId) в порядке сшивки совмещённого графика. */
+  continuationStudyIds?: string[];
   view?: View;
   defaultView?: View;
   /** Нижний график (дебит) в виде combo: своя ось Y, ось X общая с view. */

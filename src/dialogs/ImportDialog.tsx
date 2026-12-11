@@ -75,7 +75,7 @@ export function ImportDialog({ initialPart }: { initialPart: TablePart }) {
   // у существующего не меняется.
   const [testType, setTestType] = useState<TestType | "">("");
   const [maps, setMaps] = useState<ColMap[]>([]);
-  const [charts, setCharts] = useState<Record<ChartKind, boolean>>({ loglog: true, history: false, flex: true, semilog: false, rates: false, combo: true, columns: false });
+  const [charts, setCharts] = useState<Partial<Record<ChartKind, boolean>>>({ loglog: true, history: false, flex: true, semilog: false, rates: false, combo: true, columns: false, generalized: false });
 
   const parsed = useMemo(() => (text.trim() ? parsePasted(text, delim, header, skip) : null), [text, delim, header, skip]);
   const nCols = parsed ? Math.max(parsed.headers?.length ?? 0, ...parsed.rows.map((r) => r.length)) : 0;
@@ -313,7 +313,7 @@ export function ImportDialog({ initialPart }: { initialPart: TablePart }) {
       {part === "p" && isNew && (
         <div className="row gap wrap small" style={{ marginTop: 12 }}>
           <b>Создать графики:</b>
-          {([["loglog", CHART_NAMES.loglog], ["combo", CHART_NAMES.combo], ["flex", "Линейный поток (√Δt)"], ["semilog", CHART_NAMES.semilog], ["history", CHART_NAMES.history], ["rates", CHART_NAMES.rates]] as const).map(([k, l]) => (
+          {([["loglog", CHART_NAMES.loglog], ["combo", CHART_NAMES.combo], ["flex", "Линейный поток (√Δt)"], ["semilog", CHART_NAMES.semilog], ["history", CHART_NAMES.history], ["rates", CHART_NAMES.rates], ["generalized", CHART_NAMES.generalized]] as const).map(([k, l]) => (
             <label key={k}><input type="checkbox" checked={charts[k]} onChange={(e) => setCharts({ ...charts, [k]: e.target.checked })} /> {l}</label>
           ))}
         </div>
