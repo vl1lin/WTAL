@@ -15,10 +15,11 @@ export function parseStudyRates(ids: string[], texts: Record<string, string>) {
   return { overrides: values.length ? Object.fromEntries(values) : undefined, invalid };
 }
 
-export function StudyRateInput({ name, value, invalid, onChange }: {
+export function StudyRateInput({ name, value, invalid, placeholder = "Авто", onChange }: {
   name: string;
   value: string;
   invalid: boolean;
+  placeholder?: string;
   onChange(value: string): void;
 }) {
   return (
@@ -27,7 +28,7 @@ export function StudyRateInput({ name, value, invalid, onChange }: {
       aria-label={`Дебит, м³/сут — ${name}`}
       aria-invalid={invalid}
       inputMode="decimal"
-      placeholder="Авто"
+      placeholder={placeholder}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />

@@ -44,7 +44,7 @@ function BuilderWelcome() {
       <h1>Построитель графиков</h1>
       <p>
         Отдельная вкладка для работы только с графиками: загрузите данные графика как есть (например, выгрузку log-log или √t из Saphir),
-        постройте прямые и кривые, наложите графики друг на друга. Пересчёта нет — точки строятся ровно по загруженным значениям.
+        постройте прямые и кривые, наложите графики друг на друга. Для совмещённого графика загрузите серии времени и давления.
       </p>
       <div className="row gap">
         <input className="input" value={name} aria-label="Название набора графиков" onChange={(e) => setName(e.target.value)} />
@@ -73,7 +73,7 @@ function ChartTablePanel({ onHide }: { onHide(): void }) {
     <div className="builder-table-head">
       <b>{title}</b>
       <span className="grow" />
-      {withAdd && chart && (
+      {withAdd && chart?.kind === "columns" && (
         <button type="button" className="btn small" title="Добавить к графику серии из новых данных" onClick={() => st.setDialog({ kind: "builderImport", chartId: chart.id })}>
           + Серия
         </button>

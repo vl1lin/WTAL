@@ -84,6 +84,8 @@ const TIME_LABEL: Record<TimeFn, string> = {
 };
 
 const ATM_PER_M3D = "атм/(м³/сут)";
+export const GENERALIZED_X_LABEL = "Накопленное время, ч";
+const GENERALIZED_Y_LABEL = `Накопленное Δp/q, ${ATM_PER_M3D}`;
 
 /**
  * Перевести перепад давления (Па) в единицы отображения, с нормировкой на дебит или без.
@@ -219,8 +221,8 @@ function diagnoseEmpty(chart: ChartDef, study: Study): string {
 const fmtH = (s: number): string => String(Number((s / 3600).toPrecision(5))).replace(".", ",");
 
 function generalizedChartData(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
-  const xLabel = "Накопленное время, ч";
-  const yLabel = `Накопленное Δp/q, ${ATM_PER_M3D}`;
+  const xLabel = GENERALIZED_X_LABEL;
+  const yLabel = GENERALIZED_Y_LABEL;
   const studyIds = chart.kind === "combined" ? [...new Set([chart.studyId, ...(chart.continuationStudyIds ?? [])])] : [chart.studyId];
   const empty = (warning: string): ChartData => ({ series: [], xLabel, yLabel, warning });
   if (chart.kind === "combined" && studyIds.length < 2) return empty("Для совмещённого графика нужны хотя бы два исследования.");
@@ -251,13 +253,14 @@ function generalizedChartData(chart: ChartDef, project: Pick<Project, "studies">
 function buildChartDataRaw(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
   const study = project.studies.find((s) => s.id === chart.studyId);
   if (!study) return { series: [], xLabel: "", yLabel: "", warning: "Исследование удалено" };
-  if (chart.kind === "generalized" || chart.kind === "combined") return generalizedChartData(chart, project);
+  const builderCombined = chart.kind === "combined" && study.isBuilder;
+  if (chart.kind === "generalized" || (chart.kind === "combined" && !builderCombined)) return generalizedChartData(chart, project);
   const sheet = sheetOf(study);
   const rowsAllowed = chart.rows ? new Set(chart.rows) : null;
   const pLabel = (dp: boolean, norm: boolean): string =>
     `${dp ? "Δp" : "P"}${norm ? `/Δq, ${ATM_PER_M3D}` : ", атм"}`;
 
-  if (chart.kind === "columns") {
+  if (chart.kind === "columns" || builderCombined) {
     const ci = study.columns.findIndex((c) => c.id === chart.xColumn);
     const xc = study.columns[ci];
     if (!xc) return { series: [], xLabel: "", yLabel: "", warning: "Выберите столбец X" };
@@ -284,8 +287,8 @@ function buildChartDataRaw(chart: ChartDef, project: Pick<Project, "studies">): 
     const firstY = study.columns.find((c) => c.id === chart.yColumns?.[0]?.columnId);
     return {
       series,
-      xLabel: `${xc.name}${unitOf(xc)}`,
-      yLabel: firstY ? `${firstY.name}${unitOf(firstY)}` : "",
+      xLabel: builderCombined ? GENERALIZED_X_LABEL : `${xc.name}${unitOf(xc)}`,
+      yLabel: builderCombined ? GENERALIZED_Y_LABEL : firstY ? `${firstY.name}${unitOf(firstY)}` : "",
     };
   }
 

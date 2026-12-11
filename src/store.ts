@@ -35,6 +35,7 @@ export type Dialog =
   | { kind: "pointStyle"; chartId: string }
   | { kind: "builderImport"; chartId?: string }
   | { kind: "overlay" }
+  | { kind: "builderCombined" }
   | null;
 
 interface AppState {

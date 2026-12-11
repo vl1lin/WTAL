@@ -406,10 +406,11 @@ export function ChartSettingsDialog({ chartId }: { chartId: string }) {
   const [rateTexts, setRateTexts] = useState(() => Object.fromEntries(
     Object.entries(orig?.rateOverridesM3s ?? {}).map(([id, rate]) => [id, String(fromSI(rate, "rate", "m3/d"))]),
   ));
+  const isBuilder = project.studies.some((s) => s.id === settings?.studyId && s.isBuilder);
   const rateStudyIds = useMemo(() => {
-    if (!settings || (settings.kind !== "generalized" && settings.kind !== "combined")) return [];
+    if (isBuilder || !settings || (settings.kind !== "generalized" && settings.kind !== "combined")) return [];
     return [settings.studyId, ...(settings.kind === "combined" ? settings.continuationStudyIds ?? [] : [])];
-  }, [settings?.kind, settings?.studyId, settings?.continuationStudyIds]);
+  }, [isBuilder, settings?.kind, settings?.studyId, settings?.continuationStudyIds]);
   const { overrides, invalid } = useMemo(() => parseStudyRates(rateStudyIds, rateTexts), [rateStudyIds, rateTexts]);
   const c = useMemo(() => settings && rateStudyIds.length > 0 ? { ...settings, rateOverridesM3s: overrides } : settings,
     [settings, rateStudyIds, overrides]);

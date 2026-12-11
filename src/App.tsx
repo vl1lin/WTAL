@@ -25,6 +25,7 @@ import { ChartSettingsDialog, ColumnsChartDialog, FlexDialog, PointStyleDialog, 
 import { ColumnPropsDialog, NewColumnDialog, StudyDialog } from "./dialogs/ColumnDialogs";
 import { CombinedChartDialog } from "./dialogs/CombinedChartDialog";
 import { CreateStudyDialog } from "./dialogs/CreateStudyDialog";
+import { BuilderCombinedDialog } from "./builder/BuilderCombinedDialog";
 import { BuilderView } from "./builder/BuilderView";
 import { BuilderImportDialog, OverlayDialog } from "./builder/BuilderDialogs";
 
@@ -81,6 +82,8 @@ function Dialogs() {
       return <BuilderImportDialog chartId={d.chartId} />;
     case "overlay":
       return <OverlayDialog />;
+    case "builderCombined":
+      return <BuilderCombinedDialog />;
   }
 }
 

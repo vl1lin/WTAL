@@ -83,7 +83,7 @@ export function Sidebar() {
     }
   };
   const builder = view === "builder";
-  const builderChart = useApp((s) => s.project.charts.some((c) => c.id === s.activeChartId && c.studyId === s.activeStudyId));
+  const builderChart = useApp((s) => s.project.charts.find((c) => c.id === s.activeChartId && c.studyId === s.activeStudyId));
   const selKey = (): string | null => (builder ? useApp.getState().activeChartId : studyId);
   const activeChart = (): ReturnType<typeof useApp.getState>["project"]["charts"][number] | undefined => {
     const s = useApp.getState();
@@ -144,7 +144,7 @@ export function Sidebar() {
         <>
       <Group title="Графики">
         <ToolBtn icon="loadchart" label="Загрузить" disabled={noStudy} onClick={() => st.setDialog({ kind: "builderImport" })} title="Данные графика как есть (например, выгрузка из Saphir)" />
-        <ToolBtn icon="addcol" label="+ Серия" disabled={!builderChart} onClick={() => activeChartId && st.setDialog({ kind: "builderImport", chartId: activeChartId })} title="Добавить к активному графику серии из новых данных" />
+        <ToolBtn icon="addcol" label="+ Серия" disabled={builderChart?.kind !== "columns"} onClick={() => activeChartId && st.setDialog({ kind: "builderImport", chartId: activeChartId })} title="Добавить к активному графику серии из новых данных" />
         <ToolBtn
           icon="trash"
           label="Удалить график"
@@ -156,6 +156,7 @@ export function Sidebar() {
           title="Удалить активный график вместе с его данными"
         />
         <ToolBtn icon="overlay" label="Наложить" disabled={noStudy} onClick={() => st.setDialog({ kind: "overlay" })} title="Собрать несколько графиков набора в одном окне" />
+        <ToolBtn icon="combined" label="Построить совмещённый график" onClick={() => st.setDialog({ kind: "builderCombined" })} />
       </Group>
       <Group
         title="Данные"

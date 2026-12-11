@@ -42,7 +42,7 @@ interface ColSetup {
  * @param h заголовок столбца
  * @returns имя и единица (может быть пустой)
  */
-function splitHeader(h: string): { name: string; unit: string } {
+export function splitHeader(h: string): { name: string; unit: string } {
   const m = /^(.*?)(?:,\s*|\s*\()([^,()]+?)\)?\s*$/.exec(h.trim());
   return m && m[1] ? { name: m[1].trim(), unit: (m[2] ?? "").trim() } : { name: h.trim(), unit: "" };
 }
