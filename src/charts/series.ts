@@ -232,7 +232,7 @@ function generalizedChartData(chart: ChartDef, project: Pick<Project, "studies">
   for (const id of studyIds) {
     const study = project.studies.find((s) => s.id === id);
     if (!study) return empty("Одно из исследований совмещённого графика удалено. Создайте график с актуальным списком.");
-    const result = generalizedPoints(baseData(study, sheetOf(study)), study.rateBeforeM3s);
+    const result = generalizedPoints(baseData(study, sheetOf(study)), study.rateBeforeM3s, chart.rateOverridesM3s?.[id]);
     if (!result.points) return empty(`«${study.name}». ${result.error}`);
     const points = result.points.map((p) => ({
       x: offsetX + fromSI(p.time_s, "time", "h"),

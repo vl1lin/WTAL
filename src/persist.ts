@@ -107,6 +107,7 @@ const projectSchema = z.object({
       rows: z.array(z.number()).optional(),
       overlayStudyIds: z.array(z.string()).optional(),
       continuationStudyIds: z.array(z.string()).optional(),
+      rateOverridesM3s: z.record(z.string(), z.number()).optional(),
       view: viewSchema.optional(),
       defaultView: viewSchema.optional(),
       view2: viewSchema.optional(),

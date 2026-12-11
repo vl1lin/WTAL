@@ -57,6 +57,30 @@ describe("обобщённый и совмещённый графики", () => 
     expect(data.series[2]?.points[1]).toMatchObject({ x: 9, y: expect.closeTo(-0.05) });
   });
 
+  it("делит приращение каждого исследования на введённый дебит и сохраняет нормировки", () => {
+    const a = study("A", [1, 2, 3], [10, 20, 30], [[1, 600], [2, 900]]);
+    const b = study("B", [10, 12], [50, 90]);
+    const chart = newChart("combined", a.id, {
+      continuationStudyIds: ["B"],
+      rateOverridesM3s: { A: toSI(100, "rate", "m3/d"), B: toSI(200, "rate", "m3/d") },
+    });
+    const project = emptyProject();
+    const saved = importProjectFile(JSON.stringify({ ...project, studies: [...project.studies, a, b], charts: [...project.charts, chart] }));
+    const restored = saved.charts.find((item) => item.id === chart.id)!;
+    expect(restored.rateOverridesM3s).toEqual(chart.rateOverridesM3s);
+    const data = buildChartData(restored, saved);
+    expect(data.warning).toBeUndefined();
+    expect(data.series[0]?.points).toEqual([
+      { x: 0, y: 0, row: 0 },
+      { x: 1, y: expect.closeTo(0.1), row: 1 },
+      { x: 2, y: expect.closeTo(0.2), row: 2 },
+    ]);
+    expect(data.series[1]?.points).toEqual([
+      { x: 2, y: expect.closeTo(0.2), row: 0 },
+      { x: 4, y: expect.closeTo(0.4), row: 1 },
+    ]);
+  });
+
   it("объясняет отсутствие дебита и не строит неполную совмещённую кривую", () => {
     const a = study("A", [1, 2], [10, 20], [[1, 100]]);
     const b = study("B", [10, 13], [50, 42], [[10, 0]]);

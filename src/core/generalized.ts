@@ -9,13 +9,26 @@ interface GeneralizedPoint {
 type GeneralizedResult = { points: GeneralizedPoint[]; error?: never } | { points?: never; error: string };
 
 /** Сшить режимы одного исследования, накапливая время и (p − p₀) / q. Все входы в СИ. */
-export function generalizedPoints(base: BaseData, rateBeforeM3s: number): GeneralizedResult {
-  if (base.warning) return { error: base.warning };
+export function generalizedPoints(base: BaseData, rateBeforeM3s: number, overrideM3s?: number): GeneralizedResult {
+  if (overrideM3s !== undefined && (!Number.isFinite(overrideM3s) || overrideM3s === 0)) {
+    return { error: "Укажите ненулевой дебит в параметрах графика." };
+  }
+  if (overrideM3s === undefined && base.warning) return { error: base.warning };
   if (base.rows.length < 2) return { error: "Нужны хотя бы две строки времени и давления." };
 
   const order = base.rows.map((_, i) => i);
   if (base.hist_s.some((time, i) => i > 0 && time < base.hist_s[i - 1]!)) {
     order.sort((a, b) => base.hist_s[a]! - base.hist_s[b]!);
+  }
+  if (overrideM3s !== undefined) {
+    const first = order[0]!;
+    return {
+      points: order.map((i) => ({
+        time_s: base.hist_s[i]! - base.hist_s[first]!,
+        normalizedPressure: (base.p_Pa[i]! - base.p_Pa[first]!) / overrideM3s,
+        row: base.rows[i]!,
+      })),
+    };
   }
   const points: GeneralizedPoint[] = [];
   let rateIndex = 0;

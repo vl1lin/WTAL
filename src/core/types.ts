@@ -164,6 +164,8 @@ export interface ChartDef {
   overlayStudyIds?: string[];
   /** Исследования после первого (studyId) в порядке сшивки совмещённого графика. */
   continuationStudyIds?: string[];
+  /** Ручной постоянный дебит для исследования на обобщённом или совмещённом графике, м³/с. */
+  rateOverridesM3s?: Record<string, number>;
   view?: View;
   defaultView?: View;
   /** Нижний график (дебит) в виде combo: своя ось Y, ось X общая с view. */

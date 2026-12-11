@@ -12,6 +12,7 @@
 import { useMemo, useState } from "react";
 import { useApp, selKeyOf } from "../store";
 import { Modal, NumInput } from "./common";
+import { parseStudyRates, StudyRateInput } from "./StudyRateInput";
 import type { ChartDef, FitType, Marker, Superposition, TimeFn } from "../core/types";
 import { CHART_NAMES, newChart, uid } from "../core/factory";
 import { buildChartData, buildChartDataAllSeries, COLORS, sheetOf } from "../charts/series";
@@ -401,7 +402,17 @@ export function ChartSettingsDialog({ chartId }: { chartId: string }) {
   const st = useApp.getState();
   const orig = useApp((s) => s.project.charts.find((c) => c.id === chartId));
   const project = useApp((s) => s.project);
-  const [c, setC] = useState<ChartDef | undefined>(orig);
+  const [settings, setC] = useState<ChartDef | undefined>(orig);
+  const [rateTexts, setRateTexts] = useState(() => Object.fromEntries(
+    Object.entries(orig?.rateOverridesM3s ?? {}).map(([id, rate]) => [id, String(fromSI(rate, "rate", "m3/d"))]),
+  ));
+  const rateStudyIds = useMemo(() => {
+    if (!settings || (settings.kind !== "generalized" && settings.kind !== "combined")) return [];
+    return [settings.studyId, ...(settings.kind === "combined" ? settings.continuationStudyIds ?? [] : [])];
+  }, [settings?.kind, settings?.studyId, settings?.continuationStudyIds]);
+  const { overrides, invalid } = useMemo(() => parseStudyRates(rateStudyIds, rateTexts), [rateStudyIds, rateTexts]);
+  const c = useMemo(() => settings && rateStudyIds.length > 0 ? { ...settings, rateOverridesM3s: overrides } : settings,
+    [settings, rateStudyIds, overrides]);
   const data = useMemo(() => (c ? buildChartData(c, project) : null), [c, project]);
   if (!c || !orig || !data) return null;
   const set = (p: Partial<ChartDef>): void => setC({ ...c, ...p });
@@ -421,7 +432,7 @@ export function ChartSettingsDialog({ chartId }: { chartId: string }) {
         <>
           <span className="grow" />
           <button type="button" className="btn" onClick={() => st.setDialog(null)}>Отмена</button>
-          <button type="button" className="btn primary" onClick={() => { st.updateChart(c.id, c); st.setDialog(null); }}>Применить</button>
+          <button type="button" className="btn primary" disabled={invalid.size > 0} onClick={() => { st.updateChart(c.id, c); st.setDialog(null); }}>Применить</button>
         </>
       }
     >
@@ -429,6 +440,23 @@ export function ChartSettingsDialog({ chartId }: { chartId: string }) {
         <div className="col gap">
           <label className="lbl">Название<input className="input" value={c.name} onChange={(e) => set({ name: e.target.value })} /></label>
           {c.kind !== "columns" && c.kind !== "generalized" && c.kind !== "combined" && <FlexFields c={c} set={set} />}
+          {rateStudyIds.length > 0 && (
+            <fieldset>
+              <legend>Дебиты, м³/сут</legend>
+              {rateStudyIds.map((id) => {
+                const name = project.studies.find((s) => s.id === id)?.name ?? "Удалённое исследование";
+                return (
+                  <div key={id} className="study-rate-row">
+                    <span>{name}</span>
+                    <StudyRateInput name={name} value={rateTexts[id] ?? ""} invalid={invalid.has(id)}
+                      onChange={(text) => setRateTexts((prev) => ({ ...prev, [id]: text }))} />
+                  </div>
+                );
+              })}
+              <span className="small muted">Введите постоянный дебит или оставьте поле пустым для автоматического расчёта.</span>
+              {invalid.size > 0 && <div className="banner warn small" role="alert">Введите ненулевой дебит или оставьте поле пустым.</div>}
+            </fieldset>
+          )}
           <fieldset>
             <legend>Диапазоны осей</legend>
             <div className="range-grid">
