@@ -94,6 +94,7 @@ const projectSchema = z.object({
       yLog: z.boolean(),
       theme: z.enum(["dark", "light"]),
       showGrid: z.boolean(),
+      showRateChanges: z.boolean().optional(),
       timeFn: z.enum(["dt", "log", "sqrt", "qrt", "invsqrt"]),
       superposition: z.enum(["none", "buildup", "multirate", "agarwal"]),
       yFn: z.enum(["p", "dp"]),

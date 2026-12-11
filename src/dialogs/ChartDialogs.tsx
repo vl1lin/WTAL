@@ -13,7 +13,7 @@ import { useMemo, useState } from "react";
 import { useApp, selKeyOf } from "../store";
 import { Modal, NumInput } from "./common";
 import type { ChartDef, FitType, Marker, Superposition, TimeFn } from "../core/types";
-import { newChart, uid } from "../core/factory";
+import { CHART_NAMES, newChart, uid } from "../core/factory";
 import { buildChartData, buildChartDataAllSeries, COLORS, sheetOf } from "../charts/series";
 import { ChartView } from "../charts/ChartView";
 import { makeTrend, lineStats } from "../charts/trend";
@@ -46,7 +46,7 @@ interface Preset {
 const PRESETS: Preset[] = [
   { label: "Пользовательский", patch: {} },
   { label: "Log-log", patch: { kind: "loglog", xLog: true, yLog: true } },
-  { label: "Semilog", patch: { kind: "semilog", superposition: "buildup", xLog: false, yLog: false, yFn: "p" } },
+  { label: CHART_NAMES.semilog, patch: { kind: "semilog", superposition: "buildup", xLog: false, yLog: false, yFn: "p" } },
   { label: "Хорнер (log, суперпозиция КВД)", patch: { kind: "flex", timeFn: "log", superposition: "buildup", yFn: "p", xLog: false, yLog: false } },
   { label: "Линейный поток (√t)", patch: { kind: "flex", timeFn: "sqrt", superposition: "none", yFn: "dp", xLog: false, yLog: false } },
   { label: "Билинейный поток (⁴√t)", patch: { kind: "flex", timeFn: "qrt", superposition: "none", yFn: "dp", xLog: false, yLog: false } },
@@ -105,7 +105,7 @@ function FlexFields({ c, set }: { c: ChartDef; set(p: Partial<ChartDef>): void }
           <fieldset>
             <legend>Функция времени (ось X)</legend>
             {c.kind === "semilog" ? (
-              <div className="muted small">Semilog: log(Δt) с суперпозицией</div>
+              <div className="muted small">Полулогарифмический график: log(Δt) с суперпозицией</div>
             ) : (
               TIME_FNS.map(([v, l, hint]) => (
                 <Radio key={v} name="tf" value={v} current={c.timeFn} onChange={(timeFn) => set({ timeFn, kind: "flex" })} label={<><span className="mono">{l}</span> {hint && <span className="muted small">— {hint}</span>}</>} />
@@ -444,6 +444,9 @@ export function ChartSettingsDialog({ chartId }: { chartId: string }) {
             <button type="button" className="btn small" onClick={() => set({ view: undefined, defaultView: undefined })}>Автомасштаб</button>
           </fieldset>
           <div className="row gap small">
+            {c.kind === "combo" && (
+              <label><input type="checkbox" checked={c.showRateChanges !== false} onChange={(e) => set({ showRateChanges: e.target.checked })} /> Отметки смены дебита</label>
+            )}
             <label><input type="checkbox" checked={c.showGrid} onChange={(e) => set({ showGrid: e.target.checked })} /> Сетка</label>
             <label><input type="checkbox" checked={c.theme === "dark"} onChange={(e) => set({ theme: e.target.checked ? "dark" : "light" })} /> Тёмный фон</label>
             {c.rows && <button type="button" className="btn small" onClick={() => set({ rows: undefined })}>Показать все строки (сейчас {c.rows.length})</button>}

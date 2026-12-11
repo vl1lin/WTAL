@@ -20,12 +20,12 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 }
 
-const KIND_NAMES: Record<ChartKind, string> = {
-  loglog: "Log-log",
-  semilog: "Semilog",
+export const CHART_NAMES: Record<ChartKind, string> = {
+  loglog: "Диагностический (log-log)",
+  semilog: "Полулогарифмический",
   history: "История давления",
-  rates: "История дебитов",
-  combo: "История: давление и дебит",
+  rates: "История дебита",
+  combo: "Давление и дебит",
   flex: "Произвольный",
   columns: "По столбцам",
 };
@@ -41,7 +41,7 @@ export function newChart(kind: ChartKind, studyId: string, patch: Partial<ChartD
   return {
     id: uid(),
     studyId,
-    name: KIND_NAMES[kind],
+    name: CHART_NAMES[kind],
     kind,
     xLog: kind === "loglog",
     yLog: kind === "loglog",
@@ -174,7 +174,7 @@ export function newMain(): { study: Study; chart: ChartDef } {
     tpSeconds: 0,
     rateBeforeM3s: 0,
   };
-  return { study, chart: newChart("combo", study.id, { name: "История скважины: давление и дебит" }) };
+  return { study, chart: newChart("combo", study.id) };
 }
 
 /**

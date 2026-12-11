@@ -272,9 +272,9 @@ export const useApp = create<AppState>((set, get) => ({
     ];
     const charts: ChartDef[] = [];
     for (const s of studies) {
-      charts.push(newChart("loglog", s.id, { name: `Диагностика ${s.name} (log-log)` }));
-      charts.push(newChart("flex", s.id, { name: `Линейный поток: Δp от √t`, timeFn: "sqrt", yFn: "dp" }));
-      charts.push(newChart("combo", s.id, { name: "История: давление и дебит" }));
+      charts.push(newChart("loglog", s.id));
+      charts.push(newChart("flex", s.id, { name: "Линейный поток: Δp от √Δt", timeFn: "sqrt", yFn: "dp" }));
+      charts.push(newChart("combo", s.id));
     }
     const proj: Project = { ...p, studies: [...p.studies, ...studies], charts: [...p.charts, ...charts] };
     set({ project: proj, activeStudyId: main.id, view: "split", tablePart: "p" });
@@ -282,20 +282,8 @@ export const useApp = create<AppState>((set, get) => ({
 
   addStudy: (s, kinds) => {
     const study = autoRoles(normalizeRows(s));
-    const charts = kinds.map((k) =>
-      newChart(
-        k,
-        study.id,
-        k === "flex"
-          ? { name: "Линейный поток: Δp от √t" }
-          : k === "loglog"
-            ? { name: `Диагностика ${study.name} (log-log)` }
-            : k === "rates"
-              ? { name: "История дебитов" }
-              : k === "combo"
-                ? { name: "История: давление и дебит" }
-                : {},
-      ),
+    const charts = kinds.map((kind) =>
+      newChart(kind, study.id, kind === "flex" ? { name: "Линейный поток: Δp от √Δt" } : {}),
     );
     set((st) => ({
       project: { ...st.project, studies: [...st.project.studies, study], charts: [...st.project.charts, ...charts] },

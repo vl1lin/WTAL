@@ -15,7 +15,7 @@ import { parsePasted, parseDateTime } from "../core/sheet";
 import { parseUserNumber } from "../core/formula";
 import type { ChartKind, Column, Quantity, Study, TablePart, TestType } from "../core/types";
 import { dimensionOfQuantity, UNITS } from "../core/units";
-import { newChart, uid } from "../core/factory";
+import { CHART_NAMES, newChart, uid } from "../core/factory";
 
 const QUANTITIES: [Quantity, string][] = [
   ["datetime", "Дата и время"],
@@ -159,7 +159,7 @@ export function ImportDialog({ initialPart }: { initialPart: TablePart }) {
       st.replaceTable(targetStudy.id, part, cols);
       const has = (k: ChartKind): boolean => useApp.getState().project.charts.some((c) => c.studyId === targetStudy.id && c.kind === k);
       if (part === "q" && !has("rates") && !has("combo")) {
-        st.addChart(newChart("combo", targetStudy.id, { name: "История: давление и дебит" }));
+        st.addChart(newChart("combo", targetStudy.id));
       }
       if (testType) st.updateStudy(targetStudy.id, { testType });
       st.setActiveStudy(targetStudy.id);
@@ -313,7 +313,7 @@ export function ImportDialog({ initialPart }: { initialPart: TablePart }) {
       {part === "p" && isNew && (
         <div className="row gap wrap small" style={{ marginTop: 12 }}>
           <b>Создать графики:</b>
-          {([["loglog", "Log-log"], ["combo", "Давление + дебит"], ["flex", "√t (линейный поток)"], ["semilog", "Semilog"], ["history", "История давления"], ["rates", "История дебитов"]] as const).map(([k, l]) => (
+          {([["loglog", CHART_NAMES.loglog], ["combo", CHART_NAMES.combo], ["flex", "Линейный поток (√Δt)"], ["semilog", CHART_NAMES.semilog], ["history", CHART_NAMES.history], ["rates", CHART_NAMES.rates]] as const).map(([k, l]) => (
             <label key={k}><input type="checkbox" checked={charts[k]} onChange={(e) => setCharts({ ...charts, [k]: e.target.checked })} /> {l}</label>
           ))}
         </div>

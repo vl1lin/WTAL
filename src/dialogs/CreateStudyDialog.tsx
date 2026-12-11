@@ -15,12 +15,13 @@ import { baseData, effectiveTestType, rateEvents } from "../core/welltest";
 import { computeSheet } from "../core/sheet";
 import { fmt } from "../core/regression";
 import { fromSI } from "../core/units";
+import { CHART_NAMES } from "../core/factory";
 
 const KINDS: [ChartKind, string][] = [
-  ["loglog", "Log-log (диагностический)"],
-  ["flex", "√t — линейный поток"],
-  ["combo", "Давление + дебит"],
-  ["semilog", "Semilog"],
+  ["loglog", CHART_NAMES.loglog],
+  ["flex", "Линейный поток (√Δt)"],
+  ["combo", CHART_NAMES.combo],
+  ["semilog", CHART_NAMES.semilog],
 ];
 
 export function CreateStudyDialog() {

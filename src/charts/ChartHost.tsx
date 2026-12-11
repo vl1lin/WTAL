@@ -8,7 +8,7 @@
  *   ChartGrid (режим «Только графики»: сетка без свободных окон)
  *   ChartContextMenu (ПКМ: оси, сетка, тема, масштаб, параметры, экспорт, удаление)
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { ChartDef, View } from "../core/types";
 import { useApp, tileCharts, selKeyOf, confirmDeleteChart } from "../store";
 import { buildChartData, rateChangeHours } from "./series";
@@ -30,9 +30,9 @@ function applySelection(studyId: string, rows: number[], additive: boolean): voi
 }
 
 /** График в окне: обычный или пара «давление + дебит» с общей осью времени. */
-export function ChartHost({ chart }: { chart: ChartDef }) {
+export const ChartHost = memo(function ChartHost({ chart }: { chart: ChartDef }) {
   return chart.kind === "combo" ? <ComboHost chart={chart} /> : <SingleHost chart={chart} />;
-}
+});
 
 /**
  * Пара графиков: давление (сверху) и дебит (снизу).
@@ -40,32 +40,34 @@ export function ChartHost({ chart }: { chart: ChartDef }) {
  * ось Y у каждого своя. Пунктир — моменты смены режима.
  */
 function ComboHost({ chart }: { chart: ChartDef }) {
-  const project = useApp((s) => s.project);
+  const studies = useApp((s) => s.project.studies);
   const tool = useApp((s) => s.tool);
   const multi = useApp((s) => s.multiSelect);
   const sel = useApp((s) => s.selection[selKeyOf(chart, s.project)]);
   const selectedLine = useApp((s) => s.selectedLine);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const study = project.studies.find((s) => s.id === chart.studyId);
+  const study = studies.find((s) => s.id === chart.studyId);
   const topChart = useMemo<ChartDef>(() => ({ ...chart, kind: "history", xLog: false, yLog: false }), [chart]);
   const botChart = useMemo<ChartDef>(() => ({ ...chart, kind: "rates", xLog: false, yLog: false, lines: [], defaultView: undefined }), [chart]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const topData = useMemo(() => buildChartData(topChart, project), [study, chart.rows]);
+  const topData = useMemo(() => buildChartData(topChart, { studies }), [study, chart.rows, chart.seriesStyle]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const botData = useMemo(() => buildChartData(botChart, project), [study]);
-  const vLines = useMemo(() => (study ? rateChangeHours(study) : []), [study]);
+  const botData = useMemo(() => buildChartData(botChart, { studies }), [study, chart.rows, chart.seriesStyle]);
+  const vLines = useMemo(() => (study && chart.showRateChanges !== false ? rateChangeHours(study) : undefined), [study, chart.showRateChanges]);
   const selected = useMemo(() => new Set(sel ?? []), [sel]);
   const st = useApp.getState();
 
   // Общий автодиапазон времени по обоим графикам.
-  const autoTop = autoView(topData.series, false, false);
-  const autoBot = autoView(botData.series, false, false);
+  const autoTop = useMemo(() => autoView(topData.series, false, false), [topData.series]);
+  const autoBot = useMemo(() => autoView(botData.series, false, false), [botData.series]);
   const hasTop = topData.series.some((s) => s.points.length > 0);
   const hasBot = botData.series.some((s) => s.points.length > 0);
   const xmin = hasTop && hasBot ? Math.min(autoTop.xmin, autoBot.xmin) : hasBot ? autoBot.xmin : autoTop.xmin;
   const xmax = hasTop && hasBot ? Math.max(autoTop.xmax, autoBot.xmax) : hasBot ? autoBot.xmax : autoTop.xmax;
-  const topView: View = chart.view ?? chart.defaultView ?? { ...autoTop, xmin, xmax };
-  const botView: View = { ...(chart.view2 ?? autoBot), xmin: topView.xmin, xmax: topView.xmax };
+  const autoTopShared = useMemo(() => ({ ...autoTop, xmin, xmax }), [autoTop, xmin, xmax]);
+  const topView = chart.view ?? chart.defaultView ?? autoTopShared;
+  const bottomY = chart.view2 ?? autoBot;
+  const botView = useMemo(() => ({ ...bottomY, xmin: topView.xmin, xmax: topView.xmax }), [bottomY, topView.xmin, topView.xmax]);
   const common = {
     tool,
     multi,
@@ -106,7 +108,7 @@ function ComboHost({ chart }: { chart: ChartDef }) {
           onSelectLine={() => undefined}
         />
       </div>
-      {menu && <ChartContextMenu chart={chart} x={menu.x} y={menu.y} onClose={() => setMenu(null)} autoV={() => ({ ...autoTop, xmin, xmax })} />}
+      {menu && <ChartContextMenu chart={chart} x={menu.x} y={menu.y} onClose={() => setMenu(null)} autoV={() => autoTopShared} />}
     </div>
   );
 }
@@ -114,20 +116,20 @@ function ComboHost({ chart }: { chart: ChartDef }) {
 const EMPTY = new Set<number>();
 
 function SingleHost({ chart }: { chart: ChartDef }) {
-  const project = useApp((s) => s.project);
+  const studies = useApp((s) => s.project.studies);
   const tool = useApp((s) => s.tool);
   const multi = useApp((s) => s.multiSelect);
   const sel = useApp((s) => s.selection[selKeyOf(chart, s.project)]);
   const selectedLine = useApp((s) => s.selectedLine);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const studiesKey = useMemo(
-    () => project.studies.filter((s) => s.id === chart.studyId || chart.overlayStudyIds?.includes(s.id)),
-    [project.studies, chart.studyId, chart.overlayStudyIds],
+    () => studies.filter((s) => s.id === chart.studyId || chart.overlayStudyIds?.includes(s.id)),
+    [studies, chart.studyId, chart.overlayStudyIds],
   );
   const data = useMemo(
-    () => buildChartData(chart, project),
+    () => buildChartData(chart, { studies: studiesKey }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chart.kind, chart.timeFn, chart.superposition, chart.yFn, chart.normalizeByRate, chart.derivL, chart.xColumn, chart.yColumns, chart.rows, chart.overlayStudyIds, chart.studyId, studiesKey],
+    [chart.kind, chart.timeFn, chart.superposition, chart.yFn, chart.normalizeByRate, chart.derivL, chart.xColumn, chart.yColumns, chart.rows, chart.overlayStudyIds, chart.studyId, chart.xLog, chart.yLog, chart.seriesStyle, studiesKey],
   );
   const selected = useMemo(() => new Set(sel ?? []), [sel]);
   const st = useApp.getState();
@@ -214,6 +216,7 @@ function ChartContextMenu(props: { chart: ChartDef; x: number; y: number; onClos
       {item("Вид точек…", () => st.setDialog({ kind: "pointStyle", chartId: chart.id }))}
       {item("Логарифмическая ось X", () => toggleAxis("x"), chart.xLog)}
       {item("Логарифмическая ось Y", () => toggleAxis("y"), chart.yLog)}
+      {chart.kind === "combo" && item("Отметки смены дебита", () => st.updateChart(chart.id, { showRateChanges: chart.showRateChanges === false }), chart.showRateChanges !== false)}
       {item("Сетка", () => st.updateChart(chart.id, { showGrid: !chart.showGrid }), chart.showGrid)}
       {item(chart.theme === "dark" ? "Светлая тема" : "Тёмная тема", () =>
         st.updateChart(chart.id, { theme: chart.theme === "dark" ? "light" : "dark" }),
@@ -282,7 +285,7 @@ function ChartTitle({ chart }: { chart: ChartDef }) {
 
 type Resize = "move" | "e" | "s" | "se" | "w" | "n" | "nw" | "ne" | "sw";
 
-function ChartWindow({ chart, area }: { chart: ChartDef; area: { w: number; h: number } }) {
+const ChartWindow = memo(function ChartWindow({ chart, area }: { chart: ChartDef; area: { w: number; h: number } }) {
   const active = useApp((s) => s.activeChartId === chart.id);
   // Окно, с которым работали последним, — поверх остальных; развёрнутое — поверх всех.
   const z = useApp((s) => s.zOrder[chart.id] ?? 0);
@@ -359,7 +362,7 @@ function ChartWindow({ chart, area }: { chart: ChartDef; area: { w: number; h: n
         ))}
     </section>
   );
-}
+});
 
 /** Область свободных окон графиков активного исследования. */
 /** Размер области графиков, при котором окна исследования были разложены последний раз. */

@@ -141,6 +141,8 @@ export interface ChartDef {
   yLog: boolean;
   theme: "dark" | "light";
   showGrid: boolean;
+  /** Показывать отметки смены дебита на графике истории давления и дебита. */
+  showRateChanges?: boolean;
   /** Параметры произвольного графика. */
   timeFn: TimeFn;
   superposition: Superposition;

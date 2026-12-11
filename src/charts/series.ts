@@ -147,7 +147,7 @@ function loglogSeries(chart: ChartDef, study: Study, colors: [string, string], s
  * @param project проект (исследования)
  * @returns серии и подписи осей
  */
-export function buildChartData(chart: ChartDef, project: Project): ChartData {
+export function buildChartData(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
   return applySeriesStyle(chart, buildChartDataUnstyled(chart, project));
 }
 
@@ -172,11 +172,11 @@ function applySeriesStyle(chart: ChartDef, data: ChartData): ChartData {
 }
 
 /** Все серии графика без учёта скрытия (для окна «Вид точек»). */
-export function buildChartDataAllSeries(chart: ChartDef, project: Project): ChartData {
+export function buildChartDataAllSeries(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
   return buildChartDataUnstyled(chart, project);
 }
 
-function buildChartDataUnstyled(chart: ChartDef, project: Project): ChartData {
+function buildChartDataUnstyled(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
   const data = buildChartDataRaw(chart, project);
   if (data.warning || chart.kind === "columns" || chart.kind === "rates" || chart.kind === "combo") return data;
   // Пустой график — объяснить почему, а не показывать пустоту.
@@ -213,7 +213,7 @@ function diagnoseEmpty(chart: ChartDef, study: Study): string {
 
 const fmtH = (s: number): string => String(Number((s / 3600).toPrecision(5))).replace(".", ",");
 
-function buildChartDataRaw(chart: ChartDef, project: Project): ChartData {
+function buildChartDataRaw(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
   const study = project.studies.find((s) => s.id === chart.studyId);
   if (!study) return { series: [], xLabel: "", yLabel: "", warning: "Исследование удалено" };
   const sheet = sheetOf(study);

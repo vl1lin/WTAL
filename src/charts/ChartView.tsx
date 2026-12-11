@@ -23,6 +23,7 @@ import { autoView, clipLine, distToSegment, Frame, fromAxis, lastFrames, MARGIN,
 import { evalTrend, type TrendFit } from "../core/regression";
 import { uid } from "../core/factory";
 import { useCursor } from "./cursor";
+import { indexPlotPoints, plotRange, visitLinePoints, type PlotPoint } from "./plotPoints";
 
 export interface ChartViewProps {
   chart: ChartDef;
@@ -137,8 +138,15 @@ export function ChartView(props: ChartViewProps) {
   const pendingCtrl = useRef(false);
   const pendingCurve = useRef<AxisPoint[]>([]);
   const hover = useRef<{ sx: number; sy: number } | null>(null);
-  const [, force] = useState(0);
-  const redraw = useCallback(() => force((k) => k + 1), []);
+  const [revision, force] = useState(0);
+  const drawRequest = useRef<number | null>(null);
+  const redraw = useCallback(() => {
+    if (drawRequest.current !== null) return;
+    drawRequest.current = requestAnimationFrame(() => {
+      drawRequest.current = null;
+      force((k) => k + 1);
+    });
+  }, []);
 
   const view = useMemo<View>(
     () => chart.view ?? chart.defaultView ?? autoView(data.series, chart.xLog, chart.yLog),
@@ -158,12 +166,10 @@ export function ChartView(props: ChartViewProps) {
     return () => ro.disconnect();
   }, []);
 
-  // Экранные точки серий (для выделения и попадания).
-  const screen = useMemo(() => {
-    return data.series.map((s) =>
-      s.points.map((p) => ({ sx: frame.px(toAxis(p.x, chart.xLog)), sy: frame.py(toAxis(p.y, chart.yLog)), row: p.row })),
-    );
-  }, [data.series, frame, chart.xLog, chart.yLog]);
+  const indexed = useMemo(
+    () => data.series.map((s) => indexPlotPoints(s.points, chart.xLog, chart.yLog)),
+    [data.series, chart.xLog, chart.yLog],
+  );
 
   /** Отрезки прямой в пикселях (для отрисовки и попадания). */
   const lineSegments = useCallback(
@@ -198,7 +204,7 @@ export function ChartView(props: ChartViewProps) {
       if (!c) return [];
       return [[frame.px(c[0].x), frame.py(c[0].y), frame.px(c[1].x), frame.py(c[1].y)]];
     },
-    [chart, view, frame],
+    [chart.xLog, chart.yLog, view, frame],
   );
 
   // ---------- отрисовка ----------
@@ -207,11 +213,14 @@ export function ChartView(props: ChartViewProps) {
     if (!cv) return;
     lastFrames.set(chart.id, frame);
     const dpr = window.devicePixelRatio || 1;
-    cv.width = size.w * dpr;
-    cv.height = size.h * dpr;
+    const width = Math.round(size.w * dpr);
+    const height = Math.round(size.h * dpr);
+    if (cv.width !== width) cv.width = width;
+    if (cv.height !== height) cv.height = height;
     const g = cv.getContext("2d");
     if (!g) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.lineWidth = 1;
     g.fillStyle = theme.bg;
     g.fillRect(0, 0, size.w, size.h);
     g.font = "11px Inter, system-ui, sans-serif";
@@ -265,75 +274,104 @@ export function ChartView(props: ChartViewProps) {
 
     // серии
     data.series.forEach((s: Series, si) => {
-      const pts = screen[si] ?? [];
+      const item = indexed[si];
+      if (!item) return;
+      const { byX, points, monotone, descending } = item;
       g.strokeStyle = s.color;
       g.fillStyle = s.color;
       g.lineWidth = 1.3;
-      if (s.marker === "line") {
+      if (s.marker === "line" || s.marker === "step") {
+        const [from, to] = plotRange(byX, view.xmin, view.xmax);
+        // Для монотонной серии захватываем соседей, чтобы сохранить проходящие через край отрезки.
+        const first = monotone ? Math.max(0, (descending ? points.length - to : from) - 1) : 0;
+        const end = monotone ? Math.min(points.length, (descending ? points.length - from : to) + 1) : points.length;
+        if (s.marker === "step") g.lineWidth = 2;
         g.beginPath();
-        pts.forEach((p, i) => (i === 0 ? g.moveTo(p.sx, p.sy) : g.lineTo(p.sx, p.sy)));
-        g.stroke();
-      }
-      if (s.marker === "step") {
-        // Ступенька: режим держится до начала следующего.
-        g.lineWidth = 2;
-        g.beginPath();
-        pts.forEach((p, i) => {
-          if (i === 0) g.moveTo(p.sx, p.sy);
-          else {
-            const prev = pts[i - 1];
-            if (prev) g.lineTo(p.sx, prev.sy);
-            g.lineTo(p.sx, p.sy);
+        if (s.marker === "line" && monotone && end - first > frame.pw * 4) {
+          visitLinePoints(points, first, end, (x) => Math.floor(frame.px(x)), (p, startsPath) => {
+            if (startsPath) g.moveTo(frame.px(p.x), frame.py(p.y));
+            else g.lineTo(frame.px(p.x), frame.py(p.y));
+          });
+        } else {
+          let prev: PlotPoint | undefined;
+          for (let i = first; i < end; i++) {
+            const point = points[i]!;
+            const x = frame.px(point.x);
+            const y = frame.py(point.y);
+            // У ступени горизонталь идёт от предыдущего режима до начала нового.
+            if (!prev || point.index !== prev.index + 1) g.moveTo(x, y);
+            else {
+              if (s.marker === "step") g.lineTo(x, frame.py(prev.y));
+              g.lineTo(x, y);
+            }
+            prev = point;
           }
-        });
+        }
         g.stroke();
-        g.lineWidth = 1.3;
-        return;
+        if (s.marker === "step") return;
       }
-      // Вид точек: размер маркера, непрозрачность, прореживание (выделенные точки рисуются всегда).
+
       const ps = chart.pointStyle ?? { size: 1, opacity: 1, thin: 1 };
       const k = ps.size;
       const thin = Math.max(1, Math.round(ps.thin));
+      const pad = 7 * Math.max(1, k);
+      const lo = frame.toAxisPoint(L - pad, B + pad);
+      const hi = frame.toAxisPoint(R + pad, T - pad);
+      const [from, to] = plotRange(byX, lo.x, hi.x);
+      // На плотном графике ограничиваем число маркеров площадью Canvas.
+      const cell = 3;
+      const gridW = Math.ceil((frame.pw + pad * 2) / cell) + 1;
+      const gridH = Math.ceil((frame.ph + pad * 2) / cell) + 1;
+      const occupied = (to - from) / thin > Math.max(2000, frame.pw * 2) || selected.size > 2000
+        ? new Uint8Array(gridW * gridH)
+        : null;
       g.lineWidth = Math.max(0.6, 1.3 * Math.min(k, 1.4));
-      pts.forEach((p, idx) => {
-        if (!Number.isFinite(p.sx) || !Number.isFinite(p.sy)) return;
-        const isSel = selected.has(p.row) && s.studyId === chart.studyId;
-        if (!isSel && idx % thin !== 0) return;
+      for (let i = from; i < to; i++) {
+        const p = byX[i]!;
+        if (p.y < lo.y || p.y > hi.y) continue;
+        const isSel = s.studyId === chart.studyId && selected.has(p.row);
+        if (!isSel && p.index % thin !== 0) continue;
+        const sx = frame.px(p.x);
+        const sy = frame.py(p.y);
+        if (occupied) {
+          const bucket = Math.floor((sy - T + pad) / cell) * gridW + Math.floor((sx - L + pad) / cell);
+          const bit = isSel ? 2 : 1;
+          if ((occupied[bucket]! & bit) !== 0) continue;
+          occupied[bucket] = occupied[bucket]! | bit;
+        }
         g.globalAlpha = isSel ? 1 : ps.opacity;
         if (isSel) {
           g.strokeStyle = theme.sel;
           g.fillStyle = theme.sel;
         }
+        g.beginPath();
         switch (s.marker) {
           case "cross":
-            g.beginPath();
-            g.moveTo(p.sx - 3.2 * k, p.sy);
-            g.lineTo(p.sx + 3.2 * k, p.sy);
-            g.moveTo(p.sx, p.sy - 3.2 * k);
-            g.lineTo(p.sx, p.sy + 3.2 * k);
+            g.moveTo(sx - 3.2 * k, sy);
+            g.lineTo(sx + 3.2 * k, sy);
+            g.moveTo(sx, sy - 3.2 * k);
+            g.lineTo(sx, sy + 3.2 * k);
             g.stroke();
             break;
           case "circle":
-            g.beginPath();
-            g.arc(p.sx, p.sy, 2.8 * k, 0, Math.PI * 2);
+            g.arc(sx, sy, 2.8 * k, 0, Math.PI * 2);
             g.stroke();
             break;
           case "dot":
           case "line":
-            g.beginPath();
-            g.arc(p.sx, p.sy, 2.2 * k, 0, Math.PI * 2);
+            g.arc(sx, sy, 2.2 * k, 0, Math.PI * 2);
             g.fill();
             break;
         }
         if (isSel) {
           g.globalAlpha = 0.45;
           g.beginPath();
-          g.arc(p.sx, p.sy, 5.5 * Math.max(0.6, k), 0, Math.PI * 2);
+          g.arc(sx, sy, 5.5 * Math.max(0.6, k), 0, Math.PI * 2);
           g.stroke();
           g.strokeStyle = s.color;
           g.fillStyle = s.color;
         }
-      });
+      }
       g.globalAlpha = 1;
       g.lineWidth = 1.3;
     });
@@ -482,7 +520,26 @@ export function ChartView(props: ChartViewProps) {
       g.fillStyle = theme.text;
       lines.forEach((l, k) => g.fillText(l, L + frame.pw / 2, y0 + k * lh));
     }
-  });
+  }, [chart.id, chart.xLog, chart.yLog, chart.theme, chart.showGrid, chart.pointStyle, chart.lines,
+    size, frame, view, theme, data, indexed, selected, selectedLineId, lineSegments, props.vLines, props.compactX, revision]);
+
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
+  const onViewRef = useRef(props.onView);
+  onViewRef.current = props.onView;
+  const pendingView = useRef<View | null>(null);
+  const viewRequest = useRef<number | null>(null);
+  const flushView = useCallback(() => {
+    if (viewRequest.current !== null) cancelAnimationFrame(viewRequest.current);
+    viewRequest.current = null;
+    const next = pendingView.current;
+    pendingView.current = null;
+    if (next) onViewRef.current(next);
+  }, []);
+  const queueView = useCallback((next: View) => {
+    pendingView.current = next;
+    if (viewRequest.current === null) viewRequest.current = requestAnimationFrame(flushView);
+  }, [flushView]);
 
   // ---------- события ----------
   const local = (e: { clientX: number; clientY: number }): { sx: number; sy: number } => {
@@ -534,11 +591,16 @@ export function ChartView(props: ChartViewProps) {
   };
 
   /** Строки точек основного исследования, удовлетворяющих условию. */
-  const rowsWhere = (f: (sx: number, sy: number) => boolean): number[] => {
+  const rowsWhere = (xmin: number, xmax: number, f: (point: PlotPoint) => boolean): number[] => {
     const out: number[] = [];
     data.series.forEach((s, si) => {
       if (s.studyId !== chart.studyId) return;
-      for (const p of screen[si] ?? []) if (f(p.sx, p.sy)) out.push(p.row);
+      const points = indexed[si]?.byX ?? [];
+      const [from, to] = plotRange(points, frame.toAxisPoint(xmin, 0).x, frame.toAxisPoint(xmax, 0).x);
+      for (let i = from; i < to; i++) {
+        const p = points[i]!;
+        if (f(p)) out.push(p.row);
+      }
     });
     return out;
   };
@@ -546,10 +608,12 @@ export function ChartView(props: ChartViewProps) {
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>): void => {
     props.onActivate();
     if (e.button === 2) return;
+    const startView = pendingView.current ?? view;
+    flushView();
     const { sx, sy } = local(e);
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     if (e.button === 1 || tool === "pan") {
-      drag.current = { kind: "pan", sx, sy, view };
+      drag.current = { kind: "pan", sx, sy, view: startView };
       return;
     }
     const a = frame.toAxisPoint(sx, sy);
@@ -562,20 +626,24 @@ export function ChartView(props: ChartViewProps) {
         drag.current = { kind: "lasso", pts: [sx, sy] };
         break;
       case "click": {
-        let best: { row: number; d: number } | null = null;
-        data.series.forEach((s, si) => {
-          if (s.studyId !== chart.studyId) return;
-          for (const p of screen[si] ?? []) {
-            const d = Math.hypot(p.sx - sx, p.sy - sy);
-            if (d < 8 && (!best || d < best.d)) best = { row: p.row, d };
+        let distance = 8;
+        let sameDistanceIndex = Infinity;
+        let hit: number | undefined;
+        rowsWhere(sx - 8, sx + 8, (p) => {
+          const d = Math.hypot(frame.px(p.x) - sx, frame.py(p.y) - sy);
+          if (d < distance || (d === distance && d < 8 && p.index < sameDistanceIndex)) {
+            distance = d;
+            sameDistanceIndex = p.index;
+            hit = p.row;
           }
+          return false;
         });
         const additive = multi || e.shiftKey;
-        const b = best as { row: number; d: number } | null;
-        if (b) {
-          if (additive && selected.has(b.row)) {
-            props.onSelectRows([...selected].filter((r) => r !== b.row), false);
-          } else props.onSelectRows([b.row], additive);
+        const b = hit;
+        if (b !== undefined) {
+          if (additive && selected.has(b)) {
+            props.onSelectRows([...selected].filter((r) => r !== b), false);
+          } else props.onSelectRows([b], additive);
         } else if (!additive) props.onSelectRows([], false);
         break;
       }
@@ -658,7 +726,7 @@ export function ChartView(props: ChartViewProps) {
     } else useCursor.getState().set(null);
     const d = drag.current;
     if (!d) {
-      redraw();
+      if (pending.current || pendingCurve.current.length > 0) redraw();
       return;
     }
     const a = frame.toAxisPoint(sx, sy);
@@ -668,7 +736,7 @@ export function ChartView(props: ChartViewProps) {
         const ky = (d.view.ymax - d.view.ymin) / frame.ph;
         const dx = (sx - d.sx) * kx;
         const dy = (sy - d.sy) * ky;
-        props.onView({ xmin: d.view.xmin - dx, xmax: d.view.xmax - dx, ymin: d.view.ymin + dy, ymax: d.view.ymax + dy });
+        queueView({ xmin: d.view.xmin - dx, xmax: d.view.xmax - dx, ymin: d.view.ymin + dy, ymax: d.view.ymax + dy });
         break;
       }
       case "rect":
@@ -727,6 +795,10 @@ export function ChartView(props: ChartViewProps) {
     const d = drag.current;
     drag.current = null;
     if (!d) return;
+    if (d.kind === "pan") {
+      flushView();
+      return;
+    }
     const additive = multi || e.shiftKey;
     if (d.kind === "rect") {
       const x0 = Math.min(d.sx, d.ex);
@@ -742,33 +814,34 @@ export function ChartView(props: ChartViewProps) {
       } else if (x1 - x0 < 3 && y1 - y0 < 3) {
         if (!additive) props.onSelectRows([], false);
       } else {
-        props.onSelectRows(rowsWhere((x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1), additive);
+        props.onSelectRows(rowsWhere(x0, x1, (p) => frame.py(p.y) >= y0 && frame.py(p.y) <= y1), additive);
       }
     }
     if (d.kind === "lasso" && d.pts.length > 6) {
-      props.onSelectRows(rowsWhere((x, y) => pointInPolygon(x, y, d.pts)), additive);
+      let xmin = Infinity;
+      let xmax = -Infinity;
+      for (let i = 0; i < d.pts.length; i += 2) {
+        xmin = Math.min(xmin, d.pts[i]!);
+        xmax = Math.max(xmax, d.pts[i]!);
+      }
+      props.onSelectRows(rowsWhere(xmin, xmax, (p) => pointInPolygon(frame.px(p.x), frame.py(p.y), d.pts)), additive);
     }
     redraw();
   };
 
   // Колесо: масштаб вокруг курсора (обработчик не пассивный, чтобы не прокручивать страницу).
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const frameRef = useRef(frame);
-  frameRef.current = frame;
-  const onViewRef = useRef(props.onView);
-  onViewRef.current = props.onView;
   useEffect(() => {
     const cv = canvasRef.current;
     if (!cv) return;
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
       const r = cv.getBoundingClientRect();
-      const fr = frameRef.current;
-      const v = viewRef.current;
+      const current = frameRef.current;
+      const v = pendingView.current ?? current.view;
+      const fr = v === current.view ? current : new Frame(current.w, current.h, v);
       const a = fr.toAxisPoint(e.clientX - r.left, e.clientY - r.top);
       const k = e.deltaY > 0 ? 1.15 : 1 / 1.15;
-      onViewRef.current({
+      queueView({
         xmin: a.x - (a.x - v.xmin) * k,
         xmax: a.x + (v.xmax - a.x) * k,
         ymin: a.y - (a.y - v.ymin) * k,
@@ -776,8 +849,15 @@ export function ChartView(props: ChartViewProps) {
       });
     };
     cv.addEventListener("wheel", onWheel, { passive: false });
-    return () => cv.removeEventListener("wheel", onWheel);
-  }, []);
+    return () => {
+      cv.removeEventListener("wheel", onWheel);
+      if (drawRequest.current !== null) cancelAnimationFrame(drawRequest.current);
+      if (viewRequest.current !== null) cancelAnimationFrame(viewRequest.current);
+      drawRequest.current = null;
+      viewRequest.current = null;
+      pendingView.current = null;
+    };
+  }, [queueView]);
 
   // Кривая: Enter — завершить, Esc — отменить. Прямая: Esc — отменить первую точку.
   const finishRef = useRef(finishCurve);
@@ -794,9 +874,15 @@ export function ChartView(props: ChartViewProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [redraw]);
   useEffect(() => {
-    if (tool !== "curve") pendingCurve.current = [];
-    if (tool !== "line2") pending.current = null;
-  }, [tool]);
+    if (tool !== "curve" && pendingCurve.current.length > 0) {
+      pendingCurve.current = [];
+      redraw();
+    }
+    if (tool !== "line2" && pending.current) {
+      pending.current = null;
+      redraw();
+    }
+  }, [tool, redraw]);
 
   const cursor =
     tool === "pan" ? "grab" : tool === "editline" ? "move" : tool === "pickline" || tool === "info" ? "pointer" : "crosshair";
@@ -809,18 +895,28 @@ export function ChartView(props: ChartViewProps) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          drag.current = null;
+          flushView();
+          redraw();
+        }}
         onPointerLeave={() => {
           hover.current = null;
           useCursor.getState().set(null);
-          redraw();
+          if (pending.current || pendingCurve.current.length > 0) redraw();
         }}
         onDoubleClick={() => {
           if (tool === "curve") finishCurve();
-          else if (tool === "zoom" || tool === "pan") props.onView(chart.defaultView ?? autoView(data.series, chart.xLog, chart.yLog));
+          else if (tool === "zoom" || tool === "pan") {
+            queueView(chart.defaultView ?? autoView(data.series, chart.xLog, chart.yLog));
+          }
         }}
         onContextMenu={(e) => {
           e.preventDefault();
-          pending.current = null;
+          if (pending.current) {
+            pending.current = null;
+            redraw();
+          }
           if (pendingCurve.current.length > 0) {
             finishCurve();
             return;

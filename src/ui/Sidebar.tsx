@@ -14,7 +14,7 @@
 import { useState } from "react";
 import { useApp, confirmDeleteChart, type Tool } from "../store";
 import { Icon } from "./icons";
-import { newChart } from "../core/factory";
+import { CHART_NAMES, newChart } from "../core/factory";
 import type { ChartKind } from "../core/types";
 import { autoView } from "../charts/geometry";
 import { buildChartData } from "../charts/series";
@@ -90,14 +90,7 @@ export function Sidebar() {
   };
   const add = (kind: ChartKind): void => {
     if (!studyId) return;
-    const names: Partial<Record<ChartKind, string>> = {
-      semilog: "Semilog",
-      history: "История давления",
-      rates: "История дебитов",
-      combo: "История: давление и дебит",
-    };
-    const study = useApp.getState().project.studies.find((s) => s.id === studyId);
-    st.addChart(newChart(kind, studyId, { name: kind === "loglog" ? `Диагностика ${study?.name ?? ""} (log-log)` : (names[kind] ?? kind) }));
+    st.addChart(newChart(kind, studyId));
     if (view === "calc") st.setView("split");
   };
   const zoomOut = (): void => {
@@ -212,11 +205,11 @@ export function Sidebar() {
       ) : (
         <>
       <Group title="Графики">
-        <ToolBtn icon="loglog" label="Log-log" disabled={noStudy} onClick={() => add("loglog")} />
-        <ToolBtn icon="semilog" label="Semilog" disabled={noStudy} onClick={() => add("semilog")} />
-        <ToolBtn icon="history" label="История" disabled={noStudy} onClick={() => add("history")} title="История давления" />
-        <ToolBtn icon="rates" label="Дебиты" disabled={noStudy} onClick={() => add("rates")} title="История дебитов (ступенчатый график)" />
-        <ToolBtn icon="combo" label="Давл.+дебит" disabled={noStudy} onClick={() => add("combo")} title="Давление сверху, дебит снизу, общая ось времени" />
+        <ToolBtn icon="loglog" label="Log-log" title={CHART_NAMES.loglog} disabled={noStudy} onClick={() => add("loglog")} />
+        <ToolBtn icon="semilog" label="Полулог." title={CHART_NAMES.semilog} disabled={noStudy} onClick={() => add("semilog")} />
+        <ToolBtn icon="history" label="История" disabled={noStudy} onClick={() => add("history")} title={CHART_NAMES.history} />
+        <ToolBtn icon="rates" label="Дебиты" disabled={noStudy} onClick={() => add("rates")} title={CHART_NAMES.rates} />
+        <ToolBtn icon="combo" label="Давление и дебит" disabled={noStudy} onClick={() => add("combo")} title="Давление сверху, дебит снизу, общая ось времени" />
         <ToolBtn icon="custom" label="Произв." title="Произвольный график (функция времени, суперпозиция)" disabled={noStudy} onClick={() => st.setDialog({ kind: "flex" })} />
         <ToolBtn icon="columns" label="Столбцы" title="График по столбцам таблицы" disabled={noStudy} onClick={() => st.setDialog({ kind: "columnsChart" })} />
         <ToolBtn
