@@ -23,6 +23,7 @@ import { Calculator } from "./calc/Calculator";
 import { ImportDialog } from "./dialogs/ImportDialog";
 import { ChartSettingsDialog, ColumnsChartDialog, FlexDialog, PointStyleDialog, TrendDialog } from "./dialogs/ChartDialogs";
 import { ColumnPropsDialog, NewColumnDialog, StudyDialog } from "./dialogs/ColumnDialogs";
+import { CombinedChartDialog } from "./dialogs/CombinedChartDialog";
 import { CreateStudyDialog } from "./dialogs/CreateStudyDialog";
 import { BuilderView } from "./builder/BuilderView";
 import { BuilderImportDialog, OverlayDialog } from "./builder/BuilderDialogs";
@@ -60,6 +61,8 @@ function Dialogs() {
       return <FlexDialog rows={d.rows} />;
     case "columnsChart":
       return <ColumnsChartDialog />;
+    case "combinedChart":
+      return <CombinedChartDialog />;
     case "newColumn":
       return <NewColumnDialog />;
     case "columnProps":

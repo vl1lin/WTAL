@@ -22,6 +22,7 @@ const KINDS: [ChartKind, string][] = [
   ["flex", "Линейный поток (√Δt)"],
   ["combo", CHART_NAMES.combo],
   ["semilog", CHART_NAMES.semilog],
+  ["generalized", CHART_NAMES.generalized],
 ];
 
 export function CreateStudyDialog() {
