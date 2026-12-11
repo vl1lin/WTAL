@@ -25,7 +25,7 @@ export type Dialog =
   | { kind: "import"; part?: TablePart }
   | { kind: "flex"; rows?: number[] }
   | { kind: "columnsChart" }
-  | { kind: "combinedChart" }
+  | { kind: "combinedChart"; studyIds?: string[] }
   | { kind: "newColumn"; formula: boolean }
   | { kind: "columnProps"; columnId: string; part: TablePart }
   | { kind: "chartSettings"; chartId: string }

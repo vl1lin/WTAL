@@ -452,6 +452,9 @@ export function ChartGrid() {
           );
         })}
         <span className="grow" />
+        <button type="button" className="btn" onClick={() => st.setDialog({ kind: "combinedChart", studyIds: ids })}>
+          + Наложить на один график…
+        </button>
         <OverlayButton studyIds={ids} />
       </div>
       <div className="grid-cells" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
@@ -499,7 +502,7 @@ function OverlayButton({ studyIds }: { studyIds: string[] }) {
         st.addChart(newChart("loglog", first, { name: `Наложение: ${names.join(" · ")}`, overlayStudyIds: rest }));
       }}
     >
-      + Наложить на один график
+      Наложить log-log
     </button>
   );
 }

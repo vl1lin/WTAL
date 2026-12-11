@@ -4,11 +4,14 @@ import { useApp } from "../store";
 import { Modal } from "./common";
 import { parseStudyRates, StudyRateInput } from "./StudyRateInput";
 
-export function CombinedChartDialog() {
+export function CombinedChartDialog({ initialStudyIds }: { initialStudyIds?: string[] }) {
   const studies = useApp((s) => s.project.studies);
   const activeStudyId = useApp((s) => s.activeStudyId);
   const available = studies.filter((s) => !s.isMain && !s.isBuilder);
-  const [picked, setPicked] = useState(() => available.filter((s) => s.id === activeStudyId).map((s) => s.id));
+  const [picked, setPicked] = useState(() => {
+    const ids = initialStudyIds ?? (activeStudyId ? [activeStudyId] : []);
+    return [...new Set(ids)].filter((id) => available.some((s) => s.id === id));
+  });
   const [rateTexts, setRateTexts] = useState<Record<string, string>>({});
   const order = picked.filter((id) => available.some((s) => s.id === id));
   const { overrides, invalid } = parseStudyRates(order, rateTexts);
@@ -33,8 +36,12 @@ export function CombinedChartDialog() {
       </>
     }>
       <div className="col gap">
-        <p className="muted small">Отметьте хотя бы два исследования в порядке сшивки. Номер показывает место исследования на графике.</p>
-        <fieldset>
+        {available.length < 2 ? (
+          <div className="banner warn small">Для совмещённого графика нужны хотя бы два исследования. Создайте их из истории скважины или загрузите данные в отдельные исследования.</div>
+        ) : (
+          <p className="muted small">Выберите исследования и укажите дебит рядом с каждым. Номер показывает порядок сшивки.</p>
+        )}
+        {available.length > 0 && <fieldset>
           <legend>Исследования и дебиты</legend>
           <div className="study-rate-row small muted">
             <span>Исследование</span><span>Дебит, м³/сут</span>
@@ -55,8 +62,8 @@ export function CombinedChartDialog() {
               </div>
             );
           })}
-        </fieldset>
-        <span className="small muted">Введённый дебит применяется ко всему исследованию. Пустое поле берёт дебит из данных исследования.</span>
+          <span className="small muted">Введённый дебит применяется ко всему исследованию. Пустое поле берёт дебит из данных исследования.</span>
+        </fieldset>}
         {invalid.size > 0 && <div className="banner warn small" role="alert">Введите ненулевой дебит или оставьте поле пустым.</div>}
       </div>
     </Modal>

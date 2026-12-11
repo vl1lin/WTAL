@@ -178,6 +178,11 @@ export function TopBar() {
           </button>
         )}
       </div>
+        {view === "split" && (
+          <button type="button" className="btn" onClick={() => st.setDialog({ kind: "combinedChart" })}>
+            <Icon name="combined" size={14} /> Совмещённый график…
+          </button>
+        )}
         <ProjectMenu />
         {builder ? (
           <button type="button" className="btn primary" disabled={!active || !tabs.some((s) => s.id === active)} onClick={() => st.setDialog({ kind: "builderImport" })}>

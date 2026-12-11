@@ -62,7 +62,7 @@ function Dialogs() {
     case "columnsChart":
       return <ColumnsChartDialog />;
     case "combinedChart":
-      return <CombinedChartDialog />;
+      return <CombinedChartDialog initialStudyIds={d.studyIds} />;
     case "newColumn":
       return <NewColumnDialog />;
     case "columnProps":
