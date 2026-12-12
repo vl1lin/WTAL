@@ -24,6 +24,7 @@ import { evalTrend, type TrendFit } from "../core/regression";
 import { uid } from "../core/factory";
 import { useCursor } from "./cursor";
 import { indexPlotPoints, plotRange, visitLinePoints, type PlotPoint } from "./plotPoints";
+import { trendHighlightPoints } from "./trend";
 
 export interface ChartViewProps {
   chart: ChartDef;
@@ -55,8 +56,8 @@ type Drag =
   | { kind: "cbody"; lineId: string; start: AxisPoint; pts: AxisPoint[] };
 
 const THEMES = {
-  dark: { bg: "#0B1016", grid: "#243041", minor: "#151D28", axis: "#64748B", text: "#CBD5E1", sel: "#FACC15" },
-  light: { bg: "#FFFFFF", grid: "#E2E8F0", minor: "#F1F5F9", axis: "#64748B", text: "#334155", sel: "#CA8A04" },
+  dark: { bg: "#0B1016", grid: "#243041", minor: "#151D28", axis: "#64748B", text: "#CBD5E1", sel: "#FACC15", trendPoint: "#F0ABFC" },
+  light: { bg: "#FFFFFF", grid: "#E2E8F0", minor: "#F1F5F9", axis: "#64748B", text: "#334155", sel: "#CA8A04", trendPoint: "#86198F" },
 };
 
 /** Значение с единицей из подписи оси («Δt, ч» → «12 ч»). */
@@ -170,6 +171,13 @@ export function ChartView(props: ChartViewProps) {
     () => data.series.map((s) => indexPlotPoints(s.points, chart.xLog, chart.yLog)),
     [data.series, chart.xLog, chart.yLog],
   );
+
+  const selectedTrend = chart.lines.find((line) => line.id === selectedLineId)?.trend;
+  const trendPoints = useMemo(() => {
+    if (!selectedTrend) return [];
+    const { xLog, yLog } = chart;
+    return indexPlotPoints(trendHighlightPoints({ xLog, yLog }, data, selectedTrend), xLog, yLog).byX;
+  }, [selectedTrend, data, chart.xLog, chart.yLog]);
 
   /** Отрезки прямой в пикселях (для отрисовки и попадания). */
   const lineSegments = useCallback(
@@ -439,6 +447,31 @@ export function ChartView(props: ChartViewProps) {
         g.fillText(l.name, lx, ly);
       }
     }
+    if (trendPoints.length > 0) {
+      const radius = 5;
+      const lo = frame.toAxisPoint(L - radius, B + radius);
+      const hi = frame.toAxisPoint(R + radius, T - radius);
+      const [from, to] = plotRange(trendPoints, lo.x, hi.x);
+      const occupied = to - from > 2000 ? new Set<number>() : null;
+      const gridWidth = Math.ceil((frame.pw + radius * 2) / 3) + 1;
+      g.strokeStyle = theme.trendPoint;
+      g.lineWidth = 2;
+      g.beginPath();
+      for (let i = from; i < to; i++) {
+        const p = trendPoints[i]!;
+        if (p.y < lo.y || p.y > hi.y) continue;
+        const x = frame.px(p.x);
+        const y = frame.py(p.y);
+        if (occupied) {
+          const bucket = Math.floor((y - T + radius) / 3) * gridWidth + Math.floor((x - L + radius) / 3);
+          if (occupied.has(bucket)) continue;
+          occupied.add(bucket);
+        }
+        g.moveTo(x + radius, y);
+        g.arc(x, y, radius, 0, Math.PI * 2);
+      }
+      g.stroke();
+    }
     g.restore();
 
     // временные фигуры
@@ -521,7 +554,7 @@ export function ChartView(props: ChartViewProps) {
       lines.forEach((l, k) => g.fillText(l, L + frame.pw / 2, y0 + k * lh));
     }
   }, [chart.id, chart.xLog, chart.yLog, chart.theme, chart.showGrid, chart.pointStyle, chart.lines,
-    size, frame, view, theme, data, indexed, selected, selectedLineId, lineSegments, props.vLines, props.compactX, revision]);
+    size, frame, view, theme, data, indexed, trendPoints, selected, selectedLineId, lineSegments, props.vLines, props.compactX, revision]);
 
   const frameRef = useRef(frame);
   frameRef.current = frame;

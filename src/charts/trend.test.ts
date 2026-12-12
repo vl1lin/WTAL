@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyProject, newChart } from "../core/factory";
 import { validateProject } from "../persist";
 import type { ChartData } from "./series";
-import { makeTrend, trendExcelRange, trendExcelTsv, trendRowRanges, trendSamples, trendSeriesRanges } from "./trend";
+import { makeTrend, trendExcelRange, trendExcelTsv, trendHighlightPoints, trendRowRanges, trendSamples, trendSeriesRanges } from "./trend";
 
 describe("точки тренда для Excel", () => {
   it("сохраняет только использованные точки и экспортирует координаты регрессии", () => {
@@ -51,5 +51,25 @@ describe("диапазоны ряда для существующей табли
     });
     expect(trendSeriesRanges("Лист", "XFD1", [[0, 0, 0]])).toBeNull();
     expect(trendSeriesRanges("Лист", "H1048576", [[1, 0, 0]])).toBeNull();
+  });
+});
+
+describe("подсветка точек выбранного тренда", () => {
+  it("выбирает фактически использованные точки только из исходной серии", () => {
+    const chart = newChart("loglog", "s");
+    const source = [{ row: 0, x: 1, y: 1 }, { row: 1, x: 0, y: 2 }, { row: 2, x: 4, y: 4 }];
+    const base = { name: "Серия", studyId: chart.studyId, marker: "cross" as const, color: "#123456" };
+    const data: ChartData = {
+      xLabel: "X", yLabel: "Y",
+      series: [{ ...base, key: "a", points: source }, { ...base, key: "b", points: [{ row: 1, x: 3, y: 3 }] }],
+    };
+    const made = makeTrend(chart, data, "a", [0, 1, 2], "axis", 1);
+    if (typeof made === "string" || !made.trend) throw Error("Нет тренда");
+    expect(trendHighlightPoints(chart, data, made.trend)).toEqual([source[0], source[2]]);
+    expect(trendHighlightPoints(chart, data, { ...made.trend, samples: undefined })).toEqual([source[0], source[2]]);
+    const [a, b] = data.series;
+    expect(trendHighlightPoints(chart, { ...data, series: [b!] }, made.trend)).toEqual([]);
+    const edited = { ...a!, points: [{ row: 0, x: 10, y: 1 }, source[2]!] };
+    expect(trendHighlightPoints(chart, { ...data, series: [edited, b!] }, made.trend)).toEqual([source[2]]);
   });
 });

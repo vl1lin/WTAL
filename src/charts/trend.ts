@@ -12,8 +12,9 @@ import type { ChartData } from "./series";
 import { lastFrames, toAxis } from "./geometry";
 
 type Trend = NonNullable<LineDef["trend"]>;
+type ChartAxes = Pick<ChartDef, "xLog" | "yLog">;
 
-function fitPoints(chart: ChartDef, data: ChartData, seriesKey: string, rows: number[], fit: FitType) {
+function fitPoints(chart: ChartAxes, data: ChartData, seriesKey: string, rows: number[], fit: FitType) {
   const selected = new Set(rows);
   return data.series.find((s) => s.key === seriesKey)?.points.filter(
     (p) => selected.has(p.row) && isFitPoint(p, fit, chart.xLog, chart.yLog),
@@ -22,6 +23,18 @@ function fitPoints(chart: ChartDef, data: ChartData, seriesKey: string, rows: nu
 
 export function trendSamples(chart: ChartDef, data: ChartData, trend: Trend): NonNullable<Trend["samples"]> {
   return trend.samples ?? fitPoints(chart, data, trend.seriesKey, trend.rows, trend.fit).map((p) => [p.row, p.x, p.y]);
+}
+
+/** Точки тренда, которые ещё присутствуют в его исходной серии на графике. */
+export function trendHighlightPoints(chart: ChartAxes, data: ChartData, trend: Trend) {
+  if (!trend.samples) return fitPoints(chart, data, trend.seriesKey, trend.rows, trend.fit);
+  const series = data.series.find((s) => s.key === trend.seriesKey);
+  if (!series) return [];
+  const samples = new Map(trend.samples.map((p) => [p[0], p]));
+  return series.points.filter((p) => {
+    const sample = samples.get(p.row);
+    return sample !== undefined && sample[1] === p.x && sample[2] === p.y;
+  });
 }
 
 function trendRowSpans(samples: NonNullable<Trend["samples"]>): [number, number][] {
