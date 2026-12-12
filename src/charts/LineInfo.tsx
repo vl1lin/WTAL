@@ -94,7 +94,7 @@ export function LineInfo() {
       {line.trend && (
         <TrendExcel
           key={`${line.id}:${line.trend.fit}:${line.trend.degree}:${line.trend.fixedSlope}`}
-          chart={chart} trend={line.trend} trendName={line.name} samples={trendSamples(chart, sourceData, line.trend)}
+          chart={chart} trend={line.trend} samples={trendSamples(chart, sourceData, line.trend)}
           seriesName={sourceData.series.find((s) => s.key === line.trend?.seriesKey)?.name}
         />
       )}

@@ -40,13 +40,12 @@ export function trendRowRanges(samples: NonNullable<Trend["samples"]>): string {
   return trendRowSpans(samples).map(([first, last]) => first === last ? String(first + 1) : `${first + 1}–${last + 1}`).join(", ");
 }
 
-/** Формула ряда точечной диаграммы для исходных данных, уже размещённых в Excel. */
-export function trendSeriesFormula(
+/** Диапазоны X и Y для ряда точечной диаграммы по исходным данным в Excel. */
+export function trendSeriesRanges(
   sheetName: string,
   firstCell: string,
-  seriesName: string,
   samples: NonNullable<Trend["samples"]>,
-): string | null {
+): { x: string; y: string } | null {
   const sheet = sheetName.trim();
   const cell = /^\$?([A-Z]{1,3})\$?([1-9]\d{0,6})$/i.exec(firstCell.trim());
   if (!sheet || !cell) return null;
@@ -61,9 +60,9 @@ export function trendSeriesFormula(
     const ranges = spans.map(([first, last]) => first === last
       ? `${sheetRef}${col}${start + first}`
       : `${sheetRef}${col}${start + first}:${col}${start + last}`);
-    return ranges.length === 1 ? ranges[0]! : `(${ranges.join(";")})`;
+    return ranges.join(";");
   };
-  return `=РЯД("${seriesName.replaceAll('"', '""')}";${ref(x)};${ref(x + 1)};2)`;
+  return { x: ref(x), y: ref(x + 1) };
 }
 
 export function trendExcelRange(column: number, count: number): string {

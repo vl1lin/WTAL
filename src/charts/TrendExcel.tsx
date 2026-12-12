@@ -1,23 +1,22 @@
 import { useState } from "react";
 import type { ChartDef, LineDef } from "../core/types";
-import { trendExcelRange, trendExcelTsv, trendRowRanges, trendSeriesFormula } from "./trend";
+import { trendExcelRange, trendExcelTsv, trendRowRanges, trendSeriesRanges } from "./trend";
 
-export function TrendExcel({ chart, trend, trendName, samples, seriesName }: {
+export function TrendExcel({ chart, trend, samples, seriesName }: {
   chart: ChartDef;
   trend: NonNullable<LineDef["trend"]>;
-  trendName: string;
   samples: NonNullable<NonNullable<LineDef["trend"]>["samples"]>;
   seriesName?: string;
 }) {
   const [sheet, setSheet] = useState("Расчет площадей");
   const [firstCell, setFirstCell] = useState("H67");
-  const [copiedFormula, setCopiedFormula] = useState("");
+  const [copiedRange, setCopiedRange] = useState("");
   const [copied, setCopied] = useState(false);
   const [fallback, setFallback] = useState("");
   if (!samples.length) return <p className="small muted">Точки для Excel недоступны.</p>;
   const transformed = trend.fit === "axis" && (chart.xLog || chart.yLog);
   const fixed = trend.fixedSlope !== undefined;
-  const formula = trendSeriesFormula(sheet, firstCell, trendName, samples);
+  const ranges = trendSeriesRanges(sheet, firstCell, samples);
   return (
     <fieldset className="col gap">
       <legend>Точки тренда для Excel</legend>
@@ -35,28 +34,34 @@ export function TrendExcel({ chart, trend, trendName, samples, seriesName }: {
         <input className="input mono small" value={firstCell} onChange={(e) => setFirstCell(e.target.value)} />
       </label>
       <span className="small muted">Укажите первую ячейку X всей таблицы без заголовка. Y берётся из столбца справа.</span>
-      <label className="lbl small">
-        Готовая формула ряда
-        <textarea className="input mono small" rows={3} value={formula ?? ""} readOnly onFocus={(e) => e.currentTarget.select()} />
-      </label>
-      {formula ? (
-        <>
-          <button type="button" className="btn small" onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(formula);
-              setCopiedFormula(formula);
-            } catch {
-              setCopiedFormula("");
-            }
-          }}>
-            Копировать формулу ряда
-          </button>
-          {copiedFormula === formula && <span className="small muted" role="status">Формула скопирована.</span>}
-          <span className="small muted">Добавьте ряд к точечной диаграмме, выделите его и вставьте формулу в строку формул Excel.</span>
-        </>
-      ) : (
-        <span className="small muted">Укажите название листа и ячейку в пределах таблицы Excel.</span>
-      )}
+      {(["x", "y"] as const).map((axis) => {
+        const letter = axis.toUpperCase();
+        const value = ranges?.[axis] ?? "";
+        return (
+          <div className="col gap" key={axis}>
+            <label className="lbl small">
+              {axis === "x" ? "Значения ряда по X" : "Значение ряда по Y"}
+              <textarea className="input mono small" rows={3} value={value} readOnly onFocus={(e) => e.currentTarget.select()} />
+            </label>
+            <button type="button" className="btn small" disabled={!value} onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(value);
+                setCopiedRange(value);
+              } catch {
+                setCopiedRange("");
+              }
+            }}>
+              Копировать {letter}
+            </button>
+            {value && copiedRange === value && <span className="small muted" role="status">Диапазоны {letter} скопированы.</span>}
+          </div>
+        );
+      })}
+      <span className="small muted">
+        {ranges
+          ? "Вставьте каждый диапазон в соответствующее поле окна «Изменение ряда» в Excel."
+          : "Укажите название листа и ячейку в пределах таблицы Excel."}
+      </span>
       <details>
         <summary className="small">Копирование точек на отдельный лист</summary>
         <div className="col gap">

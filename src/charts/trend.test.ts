@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyProject, newChart } from "../core/factory";
 import { validateProject } from "../persist";
 import type { ChartData } from "./series";
-import { makeTrend, trendExcelRange, trendExcelTsv, trendRowRanges, trendSamples, trendSeriesFormula } from "./trend";
+import { makeTrend, trendExcelRange, trendExcelTsv, trendRowRanges, trendSamples, trendSeriesRanges } from "./trend";
 
 describe("точки тренда для Excel", () => {
   it("сохраняет только использованные точки и экспортирует координаты регрессии", () => {
@@ -32,18 +32,24 @@ describe("точки тренда для Excel", () => {
   });
 });
 
-describe("формула ряда для существующей таблицы Excel", () => {
-  it("сохраняет пропуски между выбранными участками", () => {
-    expect(trendSeriesFormula("Расчет площадей", "H67", "Тренд 1", [[0, 0, 0], [1, 1, 1], [4, 4, 4]])).toBe(
-      `=РЯД("Тренд 1";('Расчет площадей'!$H$67:$H$68;'Расчет площадей'!$H$71);('Расчет площадей'!$I$67:$I$68;'Расчет площадей'!$I$71);2)`,
+describe("диапазоны ряда для существующей таблицы Excel", () => {
+  it("выдаёт две готовые строки без скобок и сохраняет пропуски между выбранными участками", () => {
+    const spans = [[0, 113], [134, 151], [161, 167]] as const;
+    const samples = spans.flatMap(([first, last]) =>
+      Array.from({ length: last - first + 1 }, (_, i): [number, number, number] => [first + i, 0, 0]),
     );
+    expect(trendSeriesRanges("Расчет площадей", "L250", samples)).toEqual({
+      x: "'Расчет площадей'!$L$250:$L$363;'Расчет площадей'!$L$384:$L$401;'Расчет площадей'!$L$411:$L$417",
+      y: "'Расчет площадей'!$M$250:$M$363;'Расчет площадей'!$M$384:$M$401;'Расчет площадей'!$M$411:$M$417",
+    });
   });
 
   it("учитывает переход к следующему столбцу и кавычки в имени", () => {
-    expect(trendSeriesFormula("Лист 'А'", "$z$52", 'Тренд "А"', [[3, 0, 0], [4, 1, 1]])).toBe(
-      `=РЯД("Тренд ""А""";'Лист ''А'''!$Z$55:$Z$56;'Лист ''А'''!$AA$55:$AA$56;2)`,
-    );
-    expect(trendSeriesFormula("Лист", "XFD1", "Тренд", [[0, 0, 0]])).toBeNull();
-    expect(trendSeriesFormula("Лист", "H1048576", "Тренд", [[1, 0, 0]])).toBeNull();
+    expect(trendSeriesRanges("Лист 'А'", "$z$52", [[3, 0, 0], [4, 1, 1]])).toEqual({
+      x: "'Лист ''А'''!$Z$55:$Z$56",
+      y: "'Лист ''А'''!$AA$55:$AA$56",
+    });
+    expect(trendSeriesRanges("Лист", "XFD1", [[0, 0, 0]])).toBeNull();
+    expect(trendSeriesRanges("Лист", "H1048576", [[1, 0, 0]])).toBeNull();
   });
 });
