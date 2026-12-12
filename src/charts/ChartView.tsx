@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AxisPoint, ChartDef, LineDef, View } from "../core/types";
 import type { Tool } from "../store";
-import type { ChartData, Series } from "./series";
+import { seriesLegendName, type ChartData, type Series } from "./series";
 import { autoView, clipLine, distToSegment, Frame, fromAxis, lastFrames, MARGIN, pointInPolygon, ticks, toAxis, fmtTick } from "./geometry";
 import { evalTrend, type TrendFit } from "../core/regression";
 import { uid } from "../core/factory";
@@ -960,7 +960,7 @@ export function ChartView(props: ChartViewProps) {
       <div className="chart-legend">
         {data.series.map((s) => (
           <span key={s.key}>
-            <i style={{ color: s.color }}>{s.marker === "cross" ? "+" : s.marker === "circle" ? "○" : s.marker === "step" ? "—" : "●"}</i> {s.name}
+            <i style={{ color: s.color }}>{s.marker === "cross" ? "+" : s.marker === "circle" ? "○" : s.marker === "step" ? "—" : "●"}</i> {seriesLegendName(chart.kind, s.name)}
           </span>
         ))}
       </div>

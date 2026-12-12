@@ -15,7 +15,7 @@ import { Modal, NumInput } from "./common";
 import { parseStudyRates, StudyRateInput } from "./StudyRateInput";
 import type { ChartDef, FitType, Marker, Superposition, TimeFn } from "../core/types";
 import { CHART_NAMES, newChart, uid } from "../core/factory";
-import { buildChartData, buildChartDataAllSeries, COLORS, sheetOf } from "../charts/series";
+import { buildChartData, buildChartDataAllSeries, COLORS, seriesMarker, sheetOf } from "../charts/series";
 import { ChartView } from "../charts/ChartView";
 import { makeTrend, lineStats } from "../charts/trend";
 import { fmt, FIT_LABELS } from "../core/regression";
@@ -368,7 +368,7 @@ export function ColumnsChartDialog() {
                 ))}
               </select>
               <select className="input" value={y.marker} aria-label="Маркер" onChange={(e) => set({ yColumns: ys.map((q, i) => (i === k ? { ...q, marker: e.target.value as Marker } : q)) })}>
-                {MARKERS.map(([m, l]) => (
+                {MARKERS.filter(([m]) => seriesMarker(chart.kind, m) === m).map(([m, l]) => (
                   <option key={m} value={m}>{l}</option>
                 ))}
               </select>
@@ -625,8 +625,8 @@ export function PointStyleDialog({ chartId }: { chartId: string }) {
             <div key={s.key} className="series-row" style={{ gridTemplateColumns: "24px 1fr 120px 40px" }}>
               <input type="checkbox" checked={!o.hidden} aria-label={`Показывать ${s.name}`} onChange={(e) => setSs(s.key, { hidden: !e.target.checked })} />
               <span>{s.name} <span className="muted small">({s.points.length})</span></span>
-              <select className="input" value={o.marker ?? s.marker} aria-label="Маркер" onChange={(e) => setSs(s.key, { marker: e.target.value as Marker })}>
-                {MARKERS.map(([m, l]) => (
+              <select className="input" value={seriesMarker(chart.kind, o.marker ?? s.marker)} aria-label="Маркер" onChange={(e) => setSs(s.key, { marker: e.target.value as Marker })}>
+                {MARKERS.filter(([m]) => seriesMarker(chart.kind, m) === m).map(([m, l]) => (
                   <option key={m} value={m}>{l}</option>
                 ))}
               </select>

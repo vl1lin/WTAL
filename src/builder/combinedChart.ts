@@ -43,7 +43,7 @@ export function combineBuilderSeries(study: Study, input: InputSeries[]):
     const outputX = toColumn(COMBINED_X_LABEL, relative.map((p) => p.x));
     const outputY = toColumn(name, relative.map((p) => p.y));
     columns.push(outputX, outputY);
-    yColumns.push({ columnId: outputY.id, xColumnId: outputX.id, color, marker: "line" });
+    yColumns.push({ columnId: outputY.id, xColumnId: outputX.id, color, marker: "dot" });
   }
   return { chart: newChart("combined", study.id, { xColumn: columns[0]!.id, yColumns }), columns };
 }

@@ -14,6 +14,7 @@
  * Значения серий — в единицах отображения (ч, атм, м³/сут), каждая точка помнит строку таблицы.
  */
 import type { ChartDef, Marker, Project, Study, TimeFn } from "../core/types";
+import { parseUserNumber } from "../core/formula";
 import { computeSheet, type Sheet } from "../core/sheet";
 import {
   baseData,
@@ -147,12 +148,18 @@ function loglogSeries(chart: ChartDef, study: Study, colors: [string, string], s
   ];
 }
 
-/**
- * Данные для отрисовки графика.
- * @param chart описание графика
- * @param project проект (исследования)
- * @returns серии и подписи осей
- */
+export function seriesMarker(kind: ChartDef["kind"], marker: Marker): Marker {
+  return kind === "combined" && (marker === "line" || marker === "step") ? "dot" : marker;
+}
+
+export function seriesLegendName(kind: ChartDef["kind"], name: string): string {
+  if (kind !== "combined") return name;
+  const separator = name.lastIndexOf(" · ");
+  if (separator <= 0 || parseUserNumber(name.slice(separator + 3)) === null) return name;
+  return name.slice(0, separator);
+}
+
+/** Данные для отрисовки графика с учётом настроек серий. */
 export function buildChartData(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
   return applySeriesStyle(chart, buildChartDataUnstyled(chart, project));
 }
@@ -172,7 +179,7 @@ function applySeriesStyle(chart: ChartDef, data: ChartData): ChartData {
       .filter((s) => !st[s.key]?.hidden)
       .map((s) => {
         const o = st[s.key];
-        return o ? { ...s, color: o.color ?? s.color, marker: o.marker ?? s.marker } : s;
+        return o ? { ...s, color: o.color ?? s.color, marker: seriesMarker(chart.kind, o.marker ?? s.marker) } : s;
       }),
   };
 }
@@ -266,7 +273,7 @@ function generalizedChartData(chart: ChartDef, project: Pick<Project, "studies">
       }));
     }
     const color = series.length === 0 ? COLORS.dp : COLORS.overlay[(series.length - 1) % COLORS.overlay.length]!;
-    series.push({ key: `generalized:${id}`, name: study.name, color, marker: "line", studyId: id, points });
+    series.push({ key: `generalized:${id}`, name: study.name, color, marker: seriesMarker(chart.kind, "line"), studyId: id, points });
   }
   return { series, xLabel, yLabel };
 }
@@ -299,7 +306,7 @@ function buildChartDataRaw(chart: ChartDef, project: Pick<Project, "studies">): 
         const y = yv[r] ?? Number.NaN;
         if (Number.isFinite(x) && Number.isFinite(y)) pts.push({ x, y, row: r });
       }
-      return [{ key: `col:${col.id}:${k}`, name: col.name, color: yc.color, marker: yc.marker, studyId: study.id, points: pts }];
+      return [{ key: `col:${col.id}:${k}`, name: col.name, color: yc.color, marker: seriesMarker(chart.kind, yc.marker), studyId: study.id, points: pts }];
     });
     const unitOf = (c: { quantity: string; unit: string }): string => {
       const l = unitLabel(dimensionOfQuantity(c.quantity), c.unit);

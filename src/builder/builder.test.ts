@@ -38,7 +38,7 @@ describe("удаление графика построителя", () => {
 
 describe("совмещённый график в построителе", () => {
   it("делит давление на дебит, приводит единицы и обнуляет каждую серию без сортировки X", async () => {
-    const { buildChartData } = await import("../charts/series");
+    const { buildChartData, seriesLegendName } = await import("../charts/series");
     const { toSI } = await import("../core/units");
     const { useApp } = await import("../store");
     const { combineBuilderSeries } = await import("./combinedChart");
@@ -56,7 +56,7 @@ describe("совмещённый график в построителе", () => 
     st.builderAddData(studyId, [firstX, firstY, secondX, secondY], original);
     const study = useApp.getState().project.studies.find((s) => s.id === studyId)!;
     const result = combineBuilderSeries(study, [
-      { name: "Первая", xColumn: firstX, yColumn: firstY, timeUnit: "h", pressureUnit: "atm", rateM3s: toSI(100, "rate", "m3/d"), color: "#000" },
+      { name: "КСД 1 · 178,932", xColumn: firstX, yColumn: firstY, timeUnit: "h", pressureUnit: "atm", rateM3s: toSI(100, "rate", "m3/d"), color: "#000" },
       { name: "Вторая", xColumn: secondX, yColumn: secondY, timeUnit: "min", pressureUnit: "atm", rateM3s: toSI(200, "rate", "m3/d"), color: "#f00" },
     ]);
     if ("error" in result) throw new Error(result.error);
@@ -64,7 +64,15 @@ describe("совмещённый график в построителе", () => 
     const project = useApp.getState().project;
     const data = buildChartData(result.chart, project);
     expect(data.yLabel).toBe("Относительное p/Q, атм/(м³/сут)");
-    expect(data.series.map((s) => s.name)).toEqual(["Первая", "Вторая"]);
+    expect(data.series.map((s) => seriesLegendName(result.chart.kind, s.name))).toEqual(["КСД 1", "Вторая"]);
+    expect(seriesLegendName("combined", "КСД 1 · Давление")).toBe("КСД 1 · Давление");
+    expect(data.series.map((s) => s.marker)).toEqual(["dot", "dot"]);
+    const legacy = {
+      ...result.chart,
+      yColumns: result.chart.yColumns?.map((y) => ({ ...y, marker: "line" as const })),
+      seriesStyle: { [data.series[1]!.key]: { marker: "step" as const, color: "#123456" } },
+    };
+    expect(buildChartData(legacy, project).series.map((s) => [s.marker, s.color])).toEqual([["dot", "#000"], ["dot", "#123456"]]);
     expect(data.series[0]?.points).toEqual([{ x: 0, y: 0, row: 0 }, { x: 1, y: expect.closeTo(0.1), row: 1 }]);
     expect(data.series[1]?.points).toEqual([
       { x: 0, y: 0, row: 0 },

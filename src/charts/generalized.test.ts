@@ -52,6 +52,7 @@ describe("обобщённый и совмещённый графики", () => 
     expect(restored.continuationStudyIds).toEqual(["C", "B"]);
     const data = buildChartData(restored, saved);
     expect(data.series.map((s) => s.name)).toEqual(["A", "C", "B"]);
+    expect(data.series.every((s) => s.marker === "dot")).toBe(true);
     expect(data.series[1]?.points[0]).toMatchObject({ x: 0, y: 0 });
     expect(data.series[2]?.points[0]).toMatchObject({ x: 0, y: 0 });
     expect(data.series[2]?.points[1]).toMatchObject({ x: Math.sqrt(3), y: expect.closeTo(-0.2) });
