@@ -7,7 +7,7 @@
  */
 import type { ChartDef, FitType, LineDef } from "../core/types";
 import { axisLineEquation, evalTrend, fitTrend, isFitPoint, trendEquation } from "../core/regression";
-import { colLetter } from "../core/formula";
+import { colIndex, colLetter } from "../core/formula";
 import type { ChartData } from "./series";
 import { lastFrames, toAxis } from "./geometry";
 
@@ -24,16 +24,46 @@ export function trendSamples(chart: ChartDef, data: ChartData, trend: Trend): No
   return trend.samples ?? fitPoints(chart, data, trend.seriesKey, trend.rows, trend.fit).map((p) => [p.row, p.x, p.y]);
 }
 
-export function trendRowRanges(samples: NonNullable<Trend["samples"]>): string {
-  const rows = [...new Set(samples.map(([row]) => row + 1))].sort((a, b) => a - b);
-  const spans: string[] = [];
+function trendRowSpans(samples: NonNullable<Trend["samples"]>): [number, number][] {
+  const rows = [...new Set(samples.map(([row]) => row))].sort((a, b) => a - b);
+  const spans: [number, number][] = [];
   for (let i = 0; i < rows.length; i++) {
     const first = rows[i]!;
     let last = first;
     while (rows[i + 1] === last + 1) last = rows[++i]!;
-    spans.push(first === last ? String(first) : `${first}–${last}`);
+    spans.push([first, last]);
   }
-  return spans.join(", ");
+  return spans;
+}
+
+export function trendRowRanges(samples: NonNullable<Trend["samples"]>): string {
+  return trendRowSpans(samples).map(([first, last]) => first === last ? String(first + 1) : `${first + 1}–${last + 1}`).join(", ");
+}
+
+/** Формула ряда точечной диаграммы для исходных данных, уже размещённых в Excel. */
+export function trendSeriesFormula(
+  sheetName: string,
+  firstCell: string,
+  seriesName: string,
+  samples: NonNullable<Trend["samples"]>,
+): string | null {
+  const sheet = sheetName.trim();
+  const cell = /^\$?([A-Z]{1,3})\$?([1-9]\d{0,6})$/i.exec(firstCell.trim());
+  if (!sheet || !cell) return null;
+  const x = colIndex(cell[1]!);
+  const start = Number(cell[2]);
+  const spans = trendRowSpans(samples);
+  if (x >= 16_383 || !spans.length || spans[0]![0] < 0 || start + spans[spans.length - 1]![1] > 1_048_576) return null;
+  const sheetRef = `'${sheet.replaceAll("'", "''")}'!`;
+
+  const ref = (column: number): string => {
+    const col = `$${colLetter(column)}$`;
+    const ranges = spans.map(([first, last]) => first === last
+      ? `${sheetRef}${col}${start + first}`
+      : `${sheetRef}${col}${start + first}:${col}${start + last}`);
+    return ranges.length === 1 ? ranges[0]! : `(${ranges.join(";")})`;
+  };
+  return `=РЯД("${seriesName.replaceAll('"', '""')}";${ref(x)};${ref(x + 1)};2)`;
 }
 
 export function trendExcelRange(column: number, count: number): string {

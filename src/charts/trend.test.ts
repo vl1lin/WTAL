@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { emptyProject, newChart } from "../core/factory";
 import { validateProject } from "../persist";
 import type { ChartData } from "./series";
-import { makeTrend, trendExcelRange, trendExcelTsv, trendRowRanges, trendSamples } from "./trend";
+import { makeTrend, trendExcelRange, trendExcelTsv, trendRowRanges, trendSamples, trendSeriesFormula } from "./trend";
 
 describe("точки тренда для Excel", () => {
   it("сохраняет только использованные точки и экспортирует координаты регрессии", () => {
@@ -29,5 +29,21 @@ describe("точки тренда для Excel", () => {
     expect(trendExcelRange(0, samples.length)).toBe("$A$2:$A$4");
     expect(trendExcelRange(1, samples.length)).toBe("$B$2:$B$4");
     expect(trendExcelTsv(chart, trend, samples)).toBe("lg(X)\tlg(Y)\tY тренда\n0\t1\t1\n1\t2\t2\n2\t3\t3");
+  });
+});
+
+describe("формула ряда для существующей таблицы Excel", () => {
+  it("сохраняет пропуски между выбранными участками", () => {
+    expect(trendSeriesFormula("Расчет площадей", "H67", "Тренд 1", [[0, 0, 0], [1, 1, 1], [4, 4, 4]])).toBe(
+      `=РЯД("Тренд 1";('Расчет площадей'!$H$67:$H$68;'Расчет площадей'!$H$71);('Расчет площадей'!$I$67:$I$68;'Расчет площадей'!$I$71);2)`,
+    );
+  });
+
+  it("учитывает переход к следующему столбцу и кавычки в имени", () => {
+    expect(trendSeriesFormula("Лист 'А'", "$z$52", 'Тренд "А"', [[3, 0, 0], [4, 1, 1]])).toBe(
+      `=РЯД("Тренд ""А""";'Лист ''А'''!$Z$55:$Z$56;'Лист ''А'''!$AA$55:$AA$56;2)`,
+    );
+    expect(trendSeriesFormula("Лист", "XFD1", "Тренд", [[0, 0, 0]])).toBeNull();
+    expect(trendSeriesFormula("Лист", "H1048576", "Тренд", [[1, 0, 0]])).toBeNull();
   });
 });
