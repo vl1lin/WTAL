@@ -27,7 +27,7 @@ import { CombinedChartDialog } from "./dialogs/CombinedChartDialog";
 import { CreateStudyDialog } from "./dialogs/CreateStudyDialog";
 import { BuilderCombinedDialog } from "./builder/BuilderCombinedDialog";
 import { BuilderView } from "./builder/BuilderView";
-import { BuilderImportDialog, OverlayDialog } from "./builder/BuilderDialogs";
+import { BuilderImportDialog, BuilderRenameDialog, OverlayDialog } from "./builder/BuilderDialogs";
 
 const TOOL_NAMES: Record<string, string> = {
   pan: "Рука — перетаскивание графика",
@@ -84,6 +84,8 @@ function Dialogs() {
       return <OverlayDialog />;
     case "builderCombined":
       return <BuilderCombinedDialog />;
+    case "builderRename":
+      return <BuilderRenameDialog key={d.studyId} studyId={d.studyId} />;
   }
 }
 

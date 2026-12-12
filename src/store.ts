@@ -36,6 +36,7 @@ export type Dialog =
   | { kind: "builderImport"; chartId?: string }
   | { kind: "overlay" }
   | { kind: "builderCombined" }
+  | { kind: "builderRename"; studyId: string }
   | null;
 
 interface AppState {

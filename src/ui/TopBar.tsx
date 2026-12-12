@@ -106,21 +106,24 @@ export function TopBar() {
           if (s.isBuilder)
             return (
               <div key={s.id} className={`study-tab builder-tab${on ? " on" : ""}`}>
-                <button type="button" role="tab" aria-selected={on} onClick={() => st.setActiveStudy(s.id)}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => st.setActiveStudy(s.id)}
+                  onDoubleClick={() => st.setDialog({ kind: "builderRename", studyId: s.id })}
+                >
                   <Icon name="columns" size={14} />
                   {s.name}
                 </button>
                 <button
                   type="button"
                   className="tab-gear"
-                  aria-label={`Переименовать ${s.name}`}
-                  title="Переименовать"
-                  onClick={() => {
-                    const n = prompt("Название набора графиков", s.name);
-                    if (n?.trim()) st.updateStudy(s.id, { name: n.trim() });
-                  }}
+                  aria-label={`Переименовать набор «${s.name}»`}
+                  title="Переименовать набор графиков"
+                  onClick={() => st.setDialog({ kind: "builderRename", studyId: s.id })}
                 >
-                  <Icon name="gear" size={13} />
+                  <Icon name="pencil" size={13} />
                 </button>
                 <button
                   type="button"

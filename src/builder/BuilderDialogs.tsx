@@ -10,7 +10,7 @@
  *
  * Пересчёта нет: значения строятся ровно так, как загружены.
  */
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useApp } from "../store";
 import { Modal } from "../dialogs/common";
 import { parsePasted } from "../core/sheet";
@@ -245,6 +245,38 @@ export function BuilderImportDialog({ chartId }: { chartId?: string }) {
         </table>
       )}
       {parsed && <p className="muted small">Строк данных: {parsed.rows.length}. Десятичная запятая и точка распознаются.</p>}
+    </Modal>
+  );
+}
+
+export function BuilderRenameDialog({ studyId }: { studyId: string }) {
+  const study = useApp((s) => s.project.studies.find((item) => item.id === studyId && item.isBuilder));
+  const [name, setName] = useState(study?.name ?? "");
+  const formId = useId();
+  if (!study) return null;
+  const st = useApp.getState();
+  const close = (): void => st.setDialog(null);
+  const trimmed = name.trim();
+
+  return (
+    <Modal title="Переименовать набор графиков" onClose={close} width={440} footer={
+      <>
+        <button type="button" className="btn" onClick={close}>Отмена</button>
+        <button type="submit" form={formId} className="btn primary" disabled={!trimmed}>Сохранить</button>
+      </>
+    }>
+      <form id={formId} onSubmit={(e) => {
+        e.preventDefault();
+        if (!trimmed) return;
+        st.updateStudy(study.id, { name: trimmed });
+        close();
+      }}>
+        <label className="lbl">
+          Название набора
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)}
+            autoFocus onFocus={(e) => e.currentTarget.select()} />
+        </label>
+      </form>
     </Modal>
   );
 }
