@@ -66,10 +66,9 @@ export function TopBar() {
   const active = useApp((s) => s.activeStudyId);
   const st = useApp.getState();
   const views: [ViewMode, string][] = [
-    ["split", "Таблица + графики"],
-    ["charts", "Только графики"],
+    ["split", "Главная"],
     ["calc", "Калькулятор"],
-    ["builder", "Построитель"],
+    ["builder", "Редактор графиков"],
   ];
   const builder = view === "builder";
   // В построителе — только его наборы графиков, в остальных видах — главная страница и исследования.
@@ -170,7 +169,7 @@ export function TopBar() {
             title="Новый набор графиков"
             onClick={() => {
               const n = useApp.getState().project.studies.filter((s) => s.isBuilder).length;
-              st.addBuilderStudy(`Построитель ${n + 1}`);
+              st.addBuilderStudy(`Набор ${n + 1}`);
             }}
           >
             + Новый набор

@@ -4,14 +4,11 @@ import { useApp } from "../store";
 import { Modal } from "./common";
 import { parseStudyRates, StudyRateInput } from "./StudyRateInput";
 
-export function CombinedChartDialog({ initialStudyIds }: { initialStudyIds?: string[] }) {
+export function CombinedChartDialog() {
   const studies = useApp((s) => s.project.studies);
   const activeStudyId = useApp((s) => s.activeStudyId);
   const available = studies.filter((s) => !s.isMain && !s.isBuilder);
-  const [picked, setPicked] = useState(() => {
-    const ids = initialStudyIds ?? (activeStudyId ? [activeStudyId] : []);
-    return [...new Set(ids)].filter((id) => available.some((s) => s.id === id));
-  });
+  const [picked, setPicked] = useState(() => available.filter((s) => s.id === activeStudyId).map((s) => s.id));
   const [rateTexts, setRateTexts] = useState<Record<string, string>>({});
   const order = picked.filter((id) => available.some((s) => s.id === id));
   const { overrides, invalid } = parseStudyRates(order, rateTexts);
@@ -21,9 +18,6 @@ export function CombinedChartDialog({ initialStudyIds }: { initialStudyIds?: str
     const [first, ...rest] = order;
     if (!first || rest.length === 0 || invalid.size > 0) return;
     st.setActiveStudy(first);
-    if (st.view === "charts" && st.chartsFilter && !st.chartsFilter.includes(first)) {
-      st.setChartsFilter([...st.chartsFilter, first]);
-    }
     st.addChart(newChart("combined", first, { continuationStudyIds: rest, rateOverridesM3s: overrides }));
     close();
   };

@@ -3,9 +3,8 @@
  *
  * Схема экрана:
  *   TopBar (вид, проект, загрузка, вкладки исследований)
- *   ├─ Sidebar (инструменты) — в видах «Таблица + графики» и «Только графики»
+ *   ├─ Sidebar (инструменты) — на главной и в редакторе графиков
  *   ├─ view = split  : DataTable | разделитель | ChartArea (+ LineInfo)
- *   ├─ view = charts : ChartGrid (+ LineInfo)
  *   ├─ view = calc   : Calculator
  *   ├─ view = builder: BuilderView (построитель графиков по загруженным данным)
  *   ├─ StatusBar
@@ -17,7 +16,7 @@ import { useCursor } from "./charts/cursor";
 import { TopBar } from "./ui/TopBar";
 import { Sidebar } from "./ui/Sidebar";
 import { DataTable } from "./table/DataTable";
-import { ChartArea, ChartGrid } from "./charts/ChartHost";
+import { ChartArea } from "./charts/ChartHost";
 import { LineInfo } from "./charts/LineInfo";
 import { Calculator } from "./calc/Calculator";
 import { ImportDialog } from "./dialogs/ImportDialog";
@@ -63,7 +62,7 @@ function Dialogs() {
     case "columnsChart":
       return <ColumnsChartDialog />;
     case "combinedChart":
-      return <CombinedChartDialog initialStudyIds={d.studyIds} />;
+      return <CombinedChartDialog />;
     case "newColumn":
       return <NewColumnDialog />;
     case "columnProps":
@@ -125,8 +124,8 @@ export function App() {
         ) : view === "builder" ? (
           <BuilderView />
         ) : !study || !studyId ? (
-          view === "charts" ? <ChartGrid /> : <Welcome />
-        ) : view === "split" ? (
+          <Welcome />
+        ) : (
           <>
             {!showTable ? (
               <button type="button" className="side-tab" onClick={() => setShowTable(true)} title="Показать таблицу">
@@ -160,11 +159,6 @@ export function App() {
               <LineInfo />
             </main>
           </>
-        ) : (
-          <main className="main-charts">
-            <ChartGrid />
-            <LineInfo />
-          </main>
         )}
       </div>
       <footer className="statusbar">

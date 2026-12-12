@@ -19,13 +19,13 @@ import { computeSheet } from "./core/sheet";
 import { loadProject, saveProjectDebounced } from "./persist";
 
 export type Tool = "pan" | "zoom" | "rect" | "lasso" | "click" | "line2" | "curve" | "pickline" | "info" | "editline";
-export type ViewMode = "split" | "charts" | "calc" | "builder";
+export type ViewMode = "split" | "calc" | "builder";
 
 export type Dialog =
   | { kind: "import"; part?: TablePart }
   | { kind: "flex"; rows?: number[] }
   | { kind: "columnsChart" }
-  | { kind: "combinedChart"; studyIds?: string[] }
+  | { kind: "combinedChart" }
   | { kind: "newColumn"; formula: boolean }
   | { kind: "columnProps"; columnId: string; part: TablePart }
   | { kind: "chartSettings"; chartId: string }
@@ -50,7 +50,6 @@ interface AppState {
   showLineInfo: boolean;
   dialog: Dialog;
   selection: Record<string, number[]>;
-  chartsFilter: string[] | null;
   /** Какая таблица исследования открыта слева: давление или дебиты. */
   tablePart: TablePart;
   /** Порядок окон графиков: чем больше число, тем выше окно (последнее, с которым работали, — сверху). */
@@ -63,7 +62,6 @@ interface AppState {
   setDialog(d: Dialog): void;
   setActiveStudy(id: string): void;
   setActiveChart(id: string | null): void;
-  setChartsFilter(ids: string[] | null): void;
 
   replaceProject(p: Project): void;
   loadDemo(): void;
@@ -220,14 +218,13 @@ export const useApp = create<AppState>((set, get) => ({
   showLineInfo: false,
   dialog: null,
   selection: {},
-  chartsFilter: null,
   tablePart: "p",
   zOrder: {},
 
   setTablePart: (tablePart) => set({ tablePart }),
   setView: (view) =>
     set((st) => {
-      // Построитель и анализ работают с разными наборами вкладок: при переключении выбираем подходящую.
+      // Редактор и анализ работают с разными наборами вкладок: при переключении выбираем подходящую.
       const studies = st.project.studies;
       const cur = studies.find((s) => s.id === st.activeStudyId);
       const wantBuilder = view === "builder";
@@ -250,7 +247,6 @@ export const useApp = create<AppState>((set, get) => ({
       const top = Math.max(0, ...Object.values(st.zOrder));
       return { activeChartId: id, zOrder: st.zOrder[id] === top && top > 0 ? st.zOrder : { ...st.zOrder, [id]: top + 1 } };
     }),
-  setChartsFilter: (chartsFilter) => set({ chartsFilter }),
 
   replaceProject: (p) => {
     const proj = ensureMain(p);

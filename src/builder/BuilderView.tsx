@@ -1,5 +1,5 @@
 /**
- * Вид «Построитель графиков»: графики по загруженным данным «как есть» (например, выгрузки Saphir).
+ * Вид «Редактор графиков»: графики по загруженным данным «как есть» (например, выгрузки Saphir).
  *
  * Схема экрана (инструменты — Sidebar слева, сворачивается в полоску иконок):
  *   нет исследований построителя → BuilderWelcome (создать)
@@ -38,10 +38,10 @@ export function chartColumnIds(chart: ChartDef): string[] {
 /** Нет ни одного исследования построителя: предложить создать. */
 function BuilderWelcome() {
   const n = useApp((s) => s.project.studies.filter((x) => x.isBuilder).length);
-  const [name, setName] = useState(`Построитель ${n + 1}`);
+  const [name, setName] = useState(`Набор ${n + 1}`);
   return (
     <div className="welcome">
-      <h1>Построитель графиков</h1>
+      <h1>Редактор графиков</h1>
       <p>
         Отдельная вкладка для работы только с графиками: загрузите данные графика как есть (например, выгрузку log-log или √t из Saphir),
         постройте прямые и кривые, наложите графики друг на друга. Для совмещённого графика загрузите серии MR Sup[sqrt(dTime)] и давления.
@@ -53,7 +53,7 @@ function BuilderWelcome() {
           className="btn primary big"
           onClick={() => {
             const st = useApp.getState();
-            st.addBuilderStudy(name.trim() || "Построитель");
+            st.addBuilderStudy(name.trim() || "Набор");
             st.setDialog({ kind: "builderImport" });
           }}
         >

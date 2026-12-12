@@ -66,7 +66,6 @@ kbd { padding: 0 5px; border: 1px solid #94a3b8; border-radius: 3px; background:
 .seg button { padding: 5px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
 .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.15); font-weight: 600; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 12px; cursor: pointer; }
-.chip.on { border-color: var(--blue); background: #eff6ff; }
 .chip-btn { padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 11.5px; cursor: pointer; }
 .banner { padding: 8px 10px; border-radius: 8px; font-size: 12.5px; }
 .banner.blue { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
@@ -192,12 +191,6 @@ kbd { padding: 0 5px; border: 1px solid #94a3b8; border-radius: 3px; background:
 .study-rate-input[aria-invalid="true"] { border-color: #dc2626; }
 .builder-combined-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(70px, 100px)); gap: 8px; align-items: center; padding: 3px 4px; }
 .builder-combined-row .check-row { overflow-wrap: anywhere; }
-.grid-view { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; padding: 4px; background: #e2e8f0; min-width: 0; position: relative; }
-.grid-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.grid-cells { flex: 1 1 auto; min-height: 0; display: grid; grid-auto-rows: minmax(220px, 1fr); gap: 4px; overflow: auto; position: relative; }
-.grid-win { position: relative; }
-.study-badge { padding: 1px 6px; margin-right: 6px; border-radius: 4px; background: #334155; font-size: 11px; }
-.chart-area-menu-anchor { position: absolute; right: 0; bottom: 0; }
 
 /* ---------- панель прямой ---------- */
 .line-info { width: 280px; flex: 0 0 280px; display: flex; flex-direction: column; gap: 9px; padding: 10px; background: #fff; border-left: 1px solid var(--line); overflow-y: auto; }

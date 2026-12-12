@@ -5,7 +5,6 @@
  *   ChartArea (свободные окна активного исследования)
  *     └─ ChartWindow (перетаскивание, растягивание, свернуть/развернуть/скрыть, переименование)
  *          └─ ChartHost → ChartView (данные из buildChartData, выделение и прямые — в store)
- *   ChartGrid (режим «Только графики»: сетка без свободных окон)
  *   ChartContextMenu (ПКМ: оси, сетка, тема, масштаб, параметры, экспорт, удаление)
  */
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +14,6 @@ import { buildChartData, rateChangeHours } from "./series";
 import { ChartView } from "./ChartView";
 import { autoView } from "./geometry";
 import { Icon } from "../ui/icons";
-import { newChart } from "../core/factory";
 
 /**
  * Применить выделение строк с учётом режима «добавить».
@@ -453,94 +451,10 @@ export function ChartArea({ studyId, emptyHint }: { studyId: string; emptyHint?:
   );
 }
 
-/** Режим «Только графики»: сетка графиков выбранных исследований. */
-export function ChartGrid() {
-  const project = useApp((s) => s.project);
-  const filter = useApp((s) => s.chartsFilter);
-  const st = useApp.getState();
-  const ids = filter ?? project.studies.filter((s) => !s.isMain && !s.isBuilder).map((s) => s.id);
-  const charts = project.charts.filter((c) => ids.includes(c.studyId) && c.visible);
-  const max = charts.find((c) => c.maximized);
-  const shown = max ? [max] : charts;
-  const cols = shown.length <= 1 ? 1 : shown.length <= 4 ? 2 : 3;
-  return (
-    <div className="grid-view">
-      <div className="grid-filter">
-        <b>Показать исследования:</b>
-        {project.studies.filter((s) => !s.isBuilder).map((s) => {
-          const on = ids.includes(s.id);
-          return (
-            <label key={s.id} className={`chip${on ? " on" : ""}`}>
-              <input
-                type="checkbox"
-                checked={on}
-                onChange={() => st.setChartsFilter(on ? ids.filter((x) => x !== s.id) : [...ids, s.id])}
-              />
-              {s.isMain ? "Главная страница" : s.name}
-            </label>
-          );
-        })}
-        <span className="grow" />
-        <button type="button" className="btn" onClick={() => st.setDialog({ kind: "combinedChart", studyIds: ids })}>
-          + Наложить на один график…
-        </button>
-        <OverlayButton studyIds={ids} />
-      </div>
-      <div className="grid-cells" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-        {shown.map((c) => {
-          const study = project.studies.find((s) => s.id === c.studyId);
-          return (
-            <section key={c.id} className="win grid-win" data-chart={c.id} aria-label={c.name}>
-              <header className="win-head" onDoubleClick={() => st.updateChart(c.id, { maximized: !c.maximized })}>
-                <span className="study-badge">{study?.name}</span>
-                <ChartTitle chart={c} />
-                <button type="button" className="win-btn" aria-label="Во весь экран" onClick={() => st.updateChart(c.id, { maximized: !c.maximized })}>
-                  <Icon name={c.maximized ? "restore" : "maximize"} size={14} />
-                </button>
-                <button type="button" className="win-btn" aria-label="Скрыть график" onClick={() => st.updateChart(c.id, { visible: false, maximized: false })}>
-                  <Icon name="close" size={14} />
-                </button>
-              </header>
-              <div className="win-body">
-                <ChartHost chart={c} />
-              </div>
-            </section>
-          );
-        })}
-        {shown.length === 0 && <div className="empty-hint">Нет видимых графиков для выбранных исследований.</div>}
-      </div>
-      <div className="chart-area-menu-anchor">
-        <ChartsMenu charts={project.charts.filter((c) => ids.includes(c.studyId))} area={null} />
-      </div>
-    </div>
-  );
-}
-
-/** Создать график наложения производных нескольких исследований. */
-function OverlayButton({ studyIds }: { studyIds: string[] }) {
-  const st = useApp.getState();
-  return (
-    <button
-      type="button"
-      className="btn"
-      disabled={studyIds.length < 2}
-      onClick={() => {
-        const [first, ...rest] = studyIds;
-        if (!first) return;
-        const names = useApp.getState().project.studies.filter((s) => studyIds.includes(s.id)).map((s) => s.name);
-        st.addChart(newChart("loglog", first, { name: `Наложение: ${names.join(" · ")}`, overlayStudyIds: rest }));
-      }}
-    >
-      Наложить log-log
-    </button>
-  );
-}
-
 /** Кнопка «Графики» внизу справа: список графиков, показать/скрыть (Shift — группа). */
-function ChartsMenu({ charts, area }: { charts: ChartDef[]; area: { w: number; h: number } | null }) {
+function ChartsMenu({ charts, area }: { charts: ChartDef[]; area: { w: number; h: number } }) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<number | null>(null);
-  const project = useApp((s) => s.project);
   const st = useApp.getState();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -573,11 +487,10 @@ function ChartsMenu({ charts, area }: { charts: ChartDef[]; area: { w: number; h
         <div className="menu charts-list" role="menu" aria-label="Список графиков">
           <div className="muted small">Клик — показать/скрыть, Shift + клик — группа</div>
           {charts.map((c, i) => {
-            const s = project.studies.find((x) => x.id === c.studyId);
             return (
               <label key={c.id} className="check-row" onClick={(e) => { e.preventDefault(); click(i, e); }}>
                 <input type="checkbox" readOnly checked={c.visible} />
-                <span className="ellipsis grow">{area ? c.name : `${s?.name ?? ""} · ${c.name}`}</span>
+                <span className="ellipsis grow">{c.name}</span>
                 <button
                   type="button"
                   className="icon-btn row-del"
@@ -598,11 +511,9 @@ function ChartsMenu({ charts, area }: { charts: ChartDef[]; area: { w: number; h
           <hr />
           <div className="row gap">
             <button type="button" className="btn small" onClick={() => charts.forEach((c) => st.updateChart(c.id, { visible: true }))}>Показать все</button>
-            {area && (
-              <button type="button" className="btn small" onClick={() => tileCharts(charts, area).forEach((c) => st.updateChart(c.id, { rect: c.rect, minimized: false, maximized: false }))}>
-                Упорядочить окна
-              </button>
-            )}
+            <button type="button" className="btn small" onClick={() => tileCharts(charts, area).forEach((c) => st.updateChart(c.id, { rect: c.rect, minimized: false, maximized: false }))}>
+              Упорядочить окна
+            </button>
           </div>
         </div>
       )}
