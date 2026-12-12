@@ -155,10 +155,13 @@ function normalizeRows(s: Study): Study {
 export function tileCharts(charts: ChartDef[], area: { w: number; h: number }): ChartDef[] {
   const vis = charts.filter((c) => c.visible);
   const n = Math.max(1, vis.length);
-  const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
-  const rows = Math.ceil(n / cols);
   const gap = 4;
-  const w = Math.max(240, (area.w - gap * (cols + 1)) / cols);
+  const minWidth = 240;
+  const preferredCols = n <= 1 ? 1 : n <= 4 ? 2 : 3;
+  const fittingCols = Math.max(1, Math.floor((area.w - gap) / (minWidth + gap)));
+  const cols = Math.min(fittingCols, preferredCols);
+  const rows = Math.ceil(n / cols);
+  const w = Math.max(minWidth, (area.w - gap * (cols + 1)) / cols);
   const h = Math.max(180, (area.h - gap * (rows + 1)) / rows);
   let k = 0;
   return charts.map((c) => {

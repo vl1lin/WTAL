@@ -372,13 +372,27 @@ export function ChartArea({ studyId, emptyHint }: { studyId: string; emptyHint?:
   const charts = useApp((s) => s.project.charts);
   const ref = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState({ w: 0, h: 0 });
-  const mine = charts.filter((c) => c.studyId === studyId);
+  const mine = useMemo(() => charts.filter((c) => c.studyId === studyId), [charts, studyId]);
+  const visible = useMemo(() => mine.filter((c) => c.visible), [mine]);
+  let workspaceWidth = area.w;
+  let workspaceHeight = area.h;
+  for (const chart of visible) {
+    if (chart.maximized) continue;
+    const { x, y, w, h } = chart.rect;
+    workspaceWidth = Math.max(workspaceWidth, x + w);
+    workspaceHeight = Math.max(workspaceHeight, y + (chart.minimized ? 30 : h));
+  }
+  const workspace = useMemo(() => ({ w: workspaceWidth, h: workspaceHeight }), [workspaceWidth, workspaceHeight]);
   const tiled = useRef(new Set<string>());
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setArea({ w: el.clientWidth, h: el.clientHeight }));
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      setArea((prev) => prev.w === w && prev.h === h ? prev : { w, h });
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -386,7 +400,7 @@ export function ChartArea({ studyId, emptyHint }: { studyId: string; emptyHint?:
   // Область графиков изменилась (свернули панель, сдвинули разделитель) — окна растягиваются пропорционально,
   // раскладка пользователя сохраняется. Размер области запоминается для каждого исследования.
   useEffect(() => {
-    if (area.w < 200 || area.h < 150) return;
+    if (area.w <= 0 || area.h <= 0) return;
     const prev = layoutArea.get(studyId);
     layoutArea.set(studyId, area);
     if (!prev || (prev.w === area.w && prev.h === area.h)) return;
@@ -400,25 +414,40 @@ export function ChartArea({ studyId, emptyHint }: { studyId: string; emptyHint?:
 
   // Новые графики (с размером по умолчанию) раскладываем в сетку один раз.
   useEffect(() => {
-    if (area.w < 200) return;
+    if (area.w <= 0 || area.h <= 0) return;
     const fresh = mine.filter((c) => c.rect.x === 0 && c.rect.y === 0 && c.rect.w === 520 && !tiled.current.has(c.id));
     if (fresh.length === 0) return;
     mine.forEach((c) => tiled.current.add(c.id));
     const laid = tileCharts(mine, area);
     const st = useApp.getState();
     laid.forEach((c) => st.updateChart(c.id, { rect: c.rect }));
+
+    const active = laid.find((c) => c.id === st.activeChartId && c.visible && !c.maximized);
+    if (!active || !fresh.some((c) => c.id === active.id)) return;
+    requestAnimationFrame(() => {
+      const el = ref.current;
+      if (!el || useApp.getState().activeChartId !== active.id) return;
+      const { x, y, w, h } = active.rect;
+      if (x < el.scrollLeft || x + w > el.scrollLeft + el.clientWidth) el.scrollLeft = x;
+      if (y < el.scrollTop || y + h > el.scrollTop + el.clientHeight) el.scrollTop = y;
+    });
   }, [mine, area]);
 
   return (
-    <div ref={ref} className="chart-area">
-      {mine.filter((c) => c.visible).map((c) => (
+    <div className="chart-area">
+      <div ref={ref} className="chart-scroll">
+        {visible.filter((c) => !c.maximized).map((c) => (
+          <ChartWindow key={c.id} chart={c} area={workspace} />
+        ))}
+        {visible.length === 0 && (
+          <div className="empty-hint">
+            {mine.length === 0 && emptyHint ? emptyHint : "Нет открытых графиков. Создайте график в группе «Графики» слева или откройте его кнопкой «Графики» внизу."}
+          </div>
+        )}
+      </div>
+      {visible.filter((c) => c.maximized).map((c) => (
         <ChartWindow key={c.id} chart={c} area={area} />
       ))}
-      {mine.filter((c) => c.visible).length === 0 && (
-        <div className="empty-hint">
-          {mine.length === 0 && emptyHint ? emptyHint : "Нет открытых графиков. Создайте график в группе «Графики» слева или откройте его кнопкой «Графики» внизу."}
-        </div>
-      )}
       <ChartsMenu charts={mine} area={area} />
     </div>
   );

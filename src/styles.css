@@ -153,6 +153,7 @@ kbd { padding: 0 5px; border: 1px solid #94a3b8; border-radius: 3px; background:
 /* ---------- окна графиков ---------- */
 .main-charts { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
 .chart-area { position: relative; isolation: isolate; flex: 1 1 auto; min-width: 0; background: #e2e8f0; overflow: hidden; }
+.chart-scroll { position: absolute; inset: 0 0 30px; isolation: isolate; overflow: auto; scrollbar-gutter: stable; }
 .win { position: absolute; display: flex; flex-direction: column; border: 1px solid #94a3b8; border-radius: 6px; overflow: hidden; background: #0b1016; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15); }
 .win.active { border-color: var(--blue); box-shadow: 0 0 0 2px #bfdbfe; }
 .win-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 10px; background: #1e293b; color: #f1f5f9; font-size: 12px; font-weight: 500; cursor: move; flex: 0 0 auto; height: 22px; user-select: none; }

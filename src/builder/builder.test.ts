@@ -85,3 +85,18 @@ describe("совмещённый график в построителе", () => 
       .toEqual([firstX.id, firstY.id, secondX.id, secondY.id]);
   });
 });
+
+describe("раскладка графиков в построителе", () => {
+  it("переносит пятый график на следующий ряд в узкой области", async () => {
+    const { tileCharts } = await import("../store");
+    const charts = Array.from({ length: 5 }, () => newChart("columns", "b"));
+    const wide = tileCharts(charts, { w: 940, h: 540 });
+    const narrow = tileCharts(charts, { w: 600, h: 320 });
+
+    expect(new Set(wide.map((c) => c.rect.x)).size).toBe(3);
+    expect(new Set(narrow.map((c) => c.rect.x)).size).toBe(2);
+    expect(narrow.every((c) => c.rect.x + c.rect.w <= 600)).toBe(true);
+    expect(narrow[4]!.rect.y).toBeGreaterThan(320);
+    expect(narrow[4]!.rect.h).toBeGreaterThanOrEqual(180);
+  });
+});
