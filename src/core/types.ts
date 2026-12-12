@@ -265,7 +265,13 @@ export interface CalcState {
   oil: FluidProps;
   water: FluidProps;
   rockCompressibility_1_Pa: number;
-  perStudy: Record<string, { rate_m3_s: number; porosity: number; invariant_Pa_s05: number }>;
+  perStudy: Record<string, {
+    rate_m3_s: number;
+    porosity: number;
+    invariant_Pa_s05: number;
+    /** Готовые свойства смеси для исследования (столбцы N:P книги), в СИ. */
+    fluid?: MixtureProperties;
+  }>;
   /** Выбранные единицы отображения для каждого поля калькулятора. */
   units: Record<string, string>;
   mode: "all" | "selected" | "groups";
@@ -278,10 +284,13 @@ export interface CalcState {
   tplValues?: Record<string, TplValues>;
 }
 
-export interface FluidProps {
+export interface MixtureProperties {
   fvf: number;
   viscosity_Pa_s: number;
   compressibility_1_Pa: number;
+}
+
+export interface FluidProps extends MixtureProperties {
   density_kg_m3: number;
 }
 

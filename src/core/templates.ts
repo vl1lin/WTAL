@@ -6,7 +6,7 @@
  */
 import { uid } from "./factory";
 import type { CalcState, CalcTemplate, ParamSource, TplFormula, TplParam } from "./types";
-import { mixture } from "./fracture";
+import { EXCEL_INVARIANT_FACTOR, EXCEL_PERMEABILITY_FACTOR, mixture } from "./fracture";
 import type { Dimension } from "./units";
 
 const ATM = 101_325;
@@ -60,17 +60,17 @@ export function fractureTemplate(calc?: CalcState): CalcTemplate {
       param("q", "Дебит", "rate", "m3/s", true, Number.NaN, { kind: "study", what: "rate" }),
       param("φ", "Пористость", "fraction", "frac", true, 0.13),
       param("m", "Инварианта (наклон Δp от √Δt)", "invariant", "Pa/s05", true, Number.NaN, { kind: "line", axes: "linear", what: "slope", at: 1, abs: true }),
-      param("B", "Объёмный коэффициент смеси", "fvf", "m3/m3", false, mx?.fvf ?? 1.1),
-      param("μ", "Вязкость смеси", "viscosity", "Pa*s", false, mx?.viscosity_Pa_s ?? 1.1e-3),
-      param("ct", "Общая сжимаемость", "compressibility", "1/Pa", false, mx?.compressibility_1_Pa ?? 1.7e-4 / ATM),
+      param("B", "Объёмный коэффициент смеси", "fvf", "m3/m3", true, mx?.fvf ?? 1.1),
+      param("μ", "Вязкость смеси", "viscosity", "Pa*s", true, mx?.viscosity_Pa_s ?? 1.1e-3),
+      param("ct", "Общая сжимаемость", "compressibility", "1/Pa", true, mx?.compressibility_1_Pa ?? 1.7e-4 / ATM),
       param("K", "Проницаемость K_рад", "permeability", "m2", false, calc?.kRad_m2 ?? 0.35 * MD),
       param("n", "Число трещин", "count", "pcs", false, calc?.fractures ?? 6),
       param("h", "Эффективная толщина", "length", "m", false, calc?.h_m ?? 19),
     ],
     formulas: [
-      formula("k", "Проницаемость без учёта трещин", "= K / n", "permeability", "m2", false, "none"),
-      formula("A", "Площадь трещин", "= 2 * q * B / (SQRT(PI()) * m) * SQRT(μ / (ct * k * φ))", "area", "m2"),
-      formula("Sxf", "Сумма полудлин", "= A / (4 * h * n)", "length", "m"),
+      formula("k", "Проницаемость без учёта трещин", `= K / n * ${EXCEL_PERMEABILITY_FACTOR}`, "permeability", "m2", false, "none"),
+      formula("A", "Площадь трещин", `= 2 * q * B / (SQRT(PI()) * m * ${EXCEL_INVARIANT_FACTOR}) * SQRT(μ / (ct * k * φ))`, "area", "m2"),
+      formula("Sxf", "Сумма полудлин", "= A / (4 * h)", "length", "m"),
       formula("xf", "Средняя полудлина", "= Sxf / n", "length", "m"),
     ],
   };

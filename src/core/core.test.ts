@@ -108,16 +108,18 @@ describe("калькулятор ГРП (сверка с Excel пользова�
     mode: "all",
     selected: [],
   };
-  const inv = (atmPerSqrtH: number): number => (atmPerSqrtH * ATM) / 60;
   it.each([
-    ["КСД_1", 55, 0.0555, 2_425_231],
-    ["КСД_2", 22.45, 0.0863, 636_632.7],
-    ["КВД_1", 21.97, 0.5981, 89_895.9],
-    ["КВД_2", 22, 0.4762, 113_062],
-  ])("%s", (_n, q, m, excelArea) => {
-    const r = fractureArea(s, q / 86_400, 0.13, inv(m));
-    // Excel использует 1 мД = 1e-15 м² и 2,78e-4 ч/с — расхождение < 0,1 %.
-    expect(Math.abs(r.area_m2 / excelArea - 1)).toBeLessThan(1e-3);
+    [5, 0.3, 0.22, 1.12, 0.51, 0.00018],
+    [12, 0.6, 0.18, 1.25, 0.75, 0.00021],
+  ])("повторяет формулы книги для дебита %s м³/сут", (q, m, phi, fvf, mu, ct) => {
+    const fluid = { fvf, viscosity_Pa_s: mu * 1e-3, compressibility_1_Pa: ct / 1e5 };
+    const kExcel = (0.35 / s.fractures) * 1e-15 * 1.02;
+    const muExcel = mu * 1e-8 / 3600;
+    const area = 2 * (q * fvf / 24) * Math.sqrt(muExcel / (kExcel * phi * ct)) / (m * Math.sqrt(Math.PI));
+    const r = fractureArea(s, q / 86400, phi, m * ATM / 60, fluid);
+    expect(r.area_m2).toBeCloseTo(area, 9);
+    expect(r.sumHalfLength_m).toBeCloseTo(area / (4 * s.h_m), 9);
+    expect(r.meanLength_m).toBeCloseTo(area / (4 * s.h_m * s.fractures), 9);
   });
 });
 

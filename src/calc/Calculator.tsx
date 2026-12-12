@@ -19,6 +19,7 @@ import { useApp } from "../store";
 import { QtyInput, UnitSelect, NumInput } from "../dialogs/common";
 import { fractureArea, mixture } from "../core/fracture";
 import type { CalcState, CalcTemplate, FluidProps, Study } from "../core/types";
+import { StudyFluidDialog } from "./StudyFluidDialog";
 import { TemplateCalc } from "./TemplateCalc";
 import { TemplateEditor, copyTemplate } from "./TemplateEditor";
 import { loadLibrary, parseTemplateFile, removeFromLibrary } from "./library";
@@ -56,6 +57,8 @@ function FractureCalc() {
   const setU = (k: string) => (v: string): void => st.updateCalc({ units: { ...calc.units, [k]: v } });
   const set = (p: Partial<CalcState>): void => st.updateCalc(p);
   const mx = mixture(calc);
+  const [fluidStudyId, setFluidStudyId] = useState<string | null>(null);
+  const fluidStudy = studies.find((s) => s.id === fluidStudyId);
 
   const perStudy = (s: Study) => calc.perStudy[s.id] ?? { rate_m3_s: representativeRate(s), porosity: 0.13, invariant_Pa_s05: Number.NaN };
   const setPer = (s: Study, patch: Partial<CalcState["perStudy"][string]>): void =>
@@ -65,7 +68,7 @@ function FractureCalc() {
   const included = calc.mode === "selected" ? studies.filter((s) => isSel(s.id)) : studies;
   const result = (s: Study) => {
     const p = perStudy(s);
-    return fractureArea(calc, p.rate_m3_s, p.porosity, p.invariant_Pa_s05);
+    return fractureArea(calc, p.rate_m3_s, p.porosity, p.invariant_Pa_s05, p.fluid);
   };
 
   const fluidRow = (label: string, key: "fvf" | "mu" | "ct" | "rho", dim: Dimension, field: keyof FluidProps, mixVal: number, rock?: boolean) => (
@@ -176,9 +179,10 @@ function FractureCalc() {
                 <th><div className="th-u">Дебит q<UnitSelect dim="rate" value={u("q")} label="Дебит" onChange={setU("q")} small /></div></th>
                 <th><div className="th-u">Пористость φ<UnitSelect dim="fraction" value={u("phi")} label="Пористость" onChange={setU("phi")} small /></div></th>
                 <th className="violet"><div className="th-u">Инварианта m<UnitSelect dim="invariant" value={u("m")} label="Инварианта" onChange={setU("m")} small /></div></th>
+                <th>Свойства смеси</th>
                 <th className="res"><div className="th-u">Площадь A<UnitSelect dim="area" value={u("A")} label="Площадь" onChange={setU("A")} small /></div></th>
                 <th className="res"><div className="th-u">Σ полудлин<UnitSelect dim="length" value={u("L")} label="Длина" onChange={setU("L")} small /></div></th>
-                <th className="res"><div className="th-u">Средняя длина<span className="unit-fixed">{u("L") === "ft" ? "фут" : u("L") === "km" ? "км" : "м"}</span></div></th>
+                <th className="res"><div className="th-u">Средняя полудлина<span className="unit-fixed">{u("L") === "ft" ? "фут" : u("L") === "km" ? "км" : "м"}</span></div></th>
               </tr>
             </thead>
             <tbody>
@@ -210,6 +214,11 @@ function FractureCalc() {
                         <LinePicker study={s} onPick={(m) => setPer(s, { invariant_Pa_s05: m })} />
                       </div>
                     </td>
+                    <td>
+                      <button type="button" className="btn small" aria-label={`Свойства смеси ${s.name}`} onClick={() => setFluidStudyId(s.id)}>
+                        {p.fluid ? "Из Excel" : "Общие"}
+                      </button>
+                    </td>
                     <td className="res mono">{off ? "" : fmt(fromSI(r.area_m2, "area", u("A")), 6)}</td>
                     <td className="res mono">{off ? "" : fmt(fromSI(r.sumHalfLength_m, "length", u("L")), 5)}</td>
                     <td className="res mono">{off ? "" : fmt(fromSI(r.meanLength_m, "length", u("L")), 5)}</td>
@@ -218,7 +227,7 @@ function FractureCalc() {
               })}
               {rows.map((r) => (
                 <tr key={r.key} className="group-row">
-                  <td className="left" colSpan={4}><span className="badge blue">Группа</span> {r.label}</td>
+                  <td className="left" colSpan={5}><span className="badge blue">Группа</span> {r.label}</td>
                   <td className="res mono">{fmt(fromSI(r.A, "area", u("A")), 6)}</td>
                   <td className="res mono">{fmt(fromSI(r.S, "length", u("L")), 5)}</td>
                   <td className="res mono">{fmt(fromSI(r.M, "length", u("L")), 5)}</td>
@@ -226,13 +235,26 @@ function FractureCalc() {
               ))}
               {studies.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="muted">Загрузите исследования, чтобы рассчитать трещины.</td>
+                  <td colSpan={8} className="muted">Загрузите исследования, чтобы рассчитать трещины.</td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
       </section>
+      {fluidStudy && (
+        <StudyFluidDialog
+          key={fluidStudy.id}
+          studyName={fluidStudy.name}
+          values={perStudy(fluidStudy).fluid ?? mx}
+          hasOverride={perStudy(fluidStudy).fluid !== undefined}
+          onClose={() => setFluidStudyId(null)}
+          onSave={(fluid) => {
+            setPer(fluidStudy, { fluid });
+            setFluidStudyId(null);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -335,10 +357,10 @@ function FractureHint() {
         <br />cₜ = cск + (1−W)cн + W·cв
         <br />k = K_рад / n — проницаемость без учёта трещин
         <br />A = 2qB / (√π·m) · √(μ / (cₜ·k·φ))
-        <br />Σx_f = A / (4·h·n)
+        <br />Σx_f = A / (4·h)
         <br />x̄_f = Σx_f / n
       </div>
-      <p className="muted">Расчёт в СИ; при смене единиц значения пересчитываются автоматически.</p>
+      <p className="muted">В расчёте площади применяются коэффициенты пересчёта проницаемости и инварианты из книги Excel.</p>
     </div>
   );
 }

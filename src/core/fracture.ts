@@ -12,23 +12,21 @@
  *   cₜ = cск + (1−W)·cн + W·cв
  *   k = K_рад / n
  *   A = 2·q·B / (√π·m) · √(μ / (cₜ·k·φ))
- *   Σx_f = A / (4·h·n),  x̄_f = Σx_f / n
+ *   Σx_f = A / (4·h),  x̄_f = Σx_f / n
  */
-import type { CalcState } from "./types";
+import type { CalcState, FluidProps, MixtureProperties } from "./types";
+import { toSI } from "./units";
 
-export interface Mixture {
-  fvf: number;
-  viscosity_Pa_s: number;
-  compressibility_1_Pa: number;
-  density_kg_m3: number;
-}
+/** Коэффициенты книги: T = (Kрад / n) × 1,02·10⁻¹⁵, а Q подставляется числом в баровых единицах. */
+export const EXCEL_PERMEABILITY_FACTOR = 1.02e-15 / toSI(1, "permeability", "mD");
+export const EXCEL_INVARIANT_FACTOR = toSI(1, "invariant", "bar/h05") / toSI(1, "invariant", "atm/h05");
 
 /**
  * Свойства смеси нефть+вода.
  * @param s состояние калькулятора (СИ)
  * @returns объёмный коэффициент, вязкость (Па·с), сжимаемость (1/Па), плотность (кг/м³)
  */
-export function mixture(s: CalcState): Mixture {
+export function mixture(s: CalcState): FluidProps {
   const w = s.waterCut;
   const o = s.oil;
   const wa = s.water;
@@ -53,6 +51,7 @@ export interface FractureResult {
  * @param rate_m3_s дебит, м³/с
  * @param porosity пористость, д.ед.
  * @param invariant_Pa_s05 инварианта m, Па/с^0.5
+ * @param fluid готовые свойства смеси, при отсутствии рассчитываются из общих параметров
  * @returns A (м²), Σx_f (м), x̄_f (м); NaN при некорректных входных данных
  */
 export function fractureArea(
@@ -60,12 +59,13 @@ export function fractureArea(
   rate_m3_s: number,
   porosity: number,
   invariant_Pa_s05: number,
+  fluid: MixtureProperties = mixture(s),
 ): FractureResult {
-  const mx = mixture(s);
-  const k = s.kRad_m2 / s.fractures;
+  const k = (s.kRad_m2 / s.fractures) * EXCEL_PERMEABILITY_FACTOR;
+  const invariant = invariant_Pa_s05 * EXCEL_INVARIANT_FACTOR;
   const A =
-    ((2 * rate_m3_s * mx.fvf) / (Math.sqrt(Math.PI) * invariant_Pa_s05)) *
-    Math.sqrt(mx.viscosity_Pa_s / (mx.compressibility_1_Pa * k * porosity));
-  const sum = A / (4 * s.h_m * s.fractures);
+    ((2 * rate_m3_s * fluid.fvf) / (Math.sqrt(Math.PI) * invariant)) *
+    Math.sqrt(fluid.viscosity_Pa_s / (fluid.compressibility_1_Pa * k * porosity));
+  const sum = A / (4 * s.h_m);
   return { area_m2: A, sumHalfLength_m: sum, meanLength_m: sum / s.fractures };
 }

@@ -67,6 +67,7 @@ describe("evalTemplate", () => {
     const t = fractureTemplate();
     const res = evalTemplate(t, { q, φ: phi, m, B: mx.fvf, μ: mx.viscosity_Pa_s, ct: mx.compressibility_1_Pa, K: calc.kRad_m2, n: calc.fractures, h: calc.h_m });
     expect(res.values.A).toBeCloseTo(ref.area_m2, 3);
+    expect(res.values.Sxf).toBeCloseTo(ref.sumHalfLength_m, 6);
     expect(res.values.xf).toBeCloseTo(ref.meanLength_m, 6);
   });
   it("итоги по группе", () => {

@@ -155,7 +155,12 @@ const projectSchema = z.object({
     rockCompressibility_1_Pa: z.number(),
     perStudy: z.record(
       z.string(),
-      z.object({ rate_m3_s: z.number(), porosity: z.number(), invariant_Pa_s05: z.number() }),
+      z.object({
+        rate_m3_s: num,
+        porosity: z.number(),
+        invariant_Pa_s05: num,
+        fluid: z.object({ fvf: z.number(), viscosity_Pa_s: z.number(), compressibility_1_Pa: z.number() }).optional(),
+      }),
     ),
     units: z.record(z.string(), z.string()),
     mode: z.enum(["all", "selected", "groups"]),
