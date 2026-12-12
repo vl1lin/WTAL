@@ -284,8 +284,7 @@ export function producingTime(study: Study, events: RateEvent[], base: BaseData)
  * @param study исследование
  * @returns дебит, м³/с
  */
-export function representativeRate(study: Study): number {
-  const b = baseData(study, computeSheet(study));
+export function representativeRate(study: Study, b = baseData(study, computeSheet(study))): number {
   if (!b.rates || b.rates.length === 0) return study.rateBeforeM3s;
   const ev = rateEvents(study, b);
   const n = ev.length;

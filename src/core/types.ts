@@ -111,6 +111,8 @@ export interface LineDef {
     fixedSlope?: number;
     seriesKey: string;
     rows: number[];
+    /** Фактически использованные точки на момент расчёта [строка таблицы, X, Y]. */
+    samples?: [number, number, number][];
     /** Коэффициенты в «естественном» виде, см. core/regression.ts. */
     coeffs: number[];
     r2: number;

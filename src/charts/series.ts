@@ -22,11 +22,12 @@ import {
   lastRateStep,
   producingTime,
   rateTable,
+  representativeRate,
   lnSuperposition,
   rateEvents,
   superposedTime,
 } from "../core/welltest";
-import { generalizedPoints } from "../core/generalized";
+import { generalizedPoints, relativeCombinedPoints } from "../core/generalized";
 import { fromSI, unitLabel, dimensionOfQuantity } from "../core/units";
 
 export interface SeriesPoint {
@@ -84,7 +85,9 @@ const TIME_LABEL: Record<TimeFn, string> = {
 };
 
 const ATM_PER_M3D = "атм/(м³/сут)";
-export const GENERALIZED_X_LABEL = "Накопленное время, ч";
+const GENERALIZED_X_LABEL = "Накопленное время, ч";
+export const COMBINED_X_LABEL = "Относительная MR Sup(√Δt), √ч";
+const COMBINED_Y_LABEL = `Относительное p/Q, ${ATM_PER_M3D}`;
 const GENERALIZED_Y_LABEL = `Накопленное Δp/q, ${ATM_PER_M3D}`;
 
 /**
@@ -221,31 +224,49 @@ function diagnoseEmpty(chart: ChartDef, study: Study): string {
 const fmtH = (s: number): string => String(Number((s / 3600).toPrecision(5))).replace(".", ",");
 
 function generalizedChartData(chart: ChartDef, project: Pick<Project, "studies">): ChartData {
-  const xLabel = GENERALIZED_X_LABEL;
-  const yLabel = GENERALIZED_Y_LABEL;
+  const combined = chart.kind === "combined";
+  const xLabel = combined ? COMBINED_X_LABEL : GENERALIZED_X_LABEL;
+  const yLabel = combined ? COMBINED_Y_LABEL : GENERALIZED_Y_LABEL;
   const studyIds = chart.kind === "combined" ? [...new Set([chart.studyId, ...(chart.continuationStudyIds ?? [])])] : [chart.studyId];
   const empty = (warning: string): ChartData => ({ series: [], xLabel, yLabel, warning });
   if (chart.kind === "combined" && studyIds.length < 2) return empty("Для совмещённого графика нужны хотя бы два исследования.");
 
   const series: Series[] = [];
   const pressureRateFactor = fromSI(1, "pressure", "atm") / fromSI(1, "rate", "m3/d");
-  let offsetX = 0;
-  let offsetY = 0;
   for (const id of studyIds) {
     const study = project.studies.find((s) => s.id === id);
     if (!study) return empty("Одно из исследований совмещённого графика удалено. Создайте график с актуальным списком.");
-    const result = generalizedPoints(baseData(study, sheetOf(study)), study.rateBeforeM3s, chart.rateOverridesM3s?.[id]);
-    if (!result.points) return empty(`«${study.name}». ${result.error}`);
-    const points = result.points.map((p) => ({
-      x: offsetX + fromSI(p.time_s, "time", "h"),
-      y: offsetY + p.normalizedPressure * pressureRateFactor,
-      row: p.row,
-    }));
+    const base = baseData(study, sheetOf(study));
+    const override = chart.rateOverridesM3s?.[id];
+    let points: SeriesPoint[];
+    if (combined) {
+      if (base.warning) return empty(`«${study.name}». ${base.warning}`);
+      const rate = override ?? representativeRate(study, base);
+      if (!Number.isFinite(rate) || rate === 0) {
+        return empty(`«${study.name}». Не задан ненулевой дебит. Укажите его в параметрах графика.`);
+      }
+      const rateStudy = override === undefined ? study : { ...study, rateBeforeM3s: override };
+      const events = rateEvents(rateStudy, base);
+      const hasHistory = base.rates !== null || base.q_m3_s.some(Number.isFinite) || study.tpSeconds > 0;
+      const source = base.dt_s.flatMap((t, i) => {
+        if (t < 0) return [];
+        const x = hasHistory ? superposedTime("sqrt", "multirate", t, 0, events) : Math.sqrt(t / 3600);
+        const firstX = t === 0 && !Number.isFinite(x) ? 0 : x;
+        return Number.isFinite(firstX) ? [{ x: firstX, y: fromSI(base.p_Pa[i]!, "pressure", "atm"), row: base.rows[i]! }] : [];
+      });
+      if (source.length < 2) return empty(`«${study.name}». Нужны хотя бы две точки давления в интервале исследования.`);
+      points = relativeCombinedPoints(source, fromSI(rate, "rate", "m3/d"));
+    } else {
+      const result = generalizedPoints(base, study.rateBeforeM3s, override);
+      if (!result.points) return empty(`«${study.name}». ${result.error}`);
+      points = result.points.map((p) => ({
+        x: fromSI(p.time_s, "time", "h"),
+        y: p.normalizedPressure * pressureRateFactor,
+        row: p.row,
+      }));
+    }
     const color = series.length === 0 ? COLORS.dp : COLORS.overlay[(series.length - 1) % COLORS.overlay.length]!;
     series.push({ key: `generalized:${id}`, name: study.name, color, marker: "line", studyId: id, points });
-    const last = points[points.length - 1]!;
-    offsetX = last.x;
-    offsetY = last.y;
   }
   return { series, xLabel, yLabel };
 }
@@ -287,8 +308,8 @@ function buildChartDataRaw(chart: ChartDef, project: Pick<Project, "studies">): 
     const firstY = study.columns.find((c) => c.id === chart.yColumns?.[0]?.columnId);
     return {
       series,
-      xLabel: builderCombined ? GENERALIZED_X_LABEL : `${xc.name}${unitOf(xc)}`,
-      yLabel: builderCombined ? GENERALIZED_Y_LABEL : firstY ? `${firstY.name}${unitOf(firstY)}` : "",
+      xLabel: `${xc.name}${unitOf(xc)}`,
+      yLabel: builderCombined ? COMBINED_Y_LABEL : firstY ? `${firstY.name}${unitOf(firstY)}` : "",
     };
   }
 

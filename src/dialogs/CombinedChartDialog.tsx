@@ -39,7 +39,7 @@ export function CombinedChartDialog({ initialStudyIds }: { initialStudyIds?: str
         {available.length < 2 ? (
           <div className="banner warn small">Для совмещённого графика нужны хотя бы два исследования. Создайте их из истории скважины или загрузите данные в отдельные исследования.</div>
         ) : (
-          <p className="muted small">Выберите исследования и укажите дебит рядом с каждым. Номер показывает порядок сшивки.</p>
+          <p className="muted small">Выберите исследования для наложения и укажите дебит рядом с каждым. Все серии начинаются с нуля.</p>
         )}
         {available.length > 0 && <fieldset>
           <legend>Исследования и дебиты</legend>

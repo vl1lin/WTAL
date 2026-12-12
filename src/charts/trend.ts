@@ -6,20 +6,54 @@
  *   lineStats(line, chart, data, selectedRows)    → уравнение, наклон, угол на экране, R²
  */
 import type { ChartDef, FitType, LineDef } from "../core/types";
-import { axisLineEquation, fitTrend, trendEquation, type XY } from "../core/regression";
+import { axisLineEquation, evalTrend, fitTrend, isFitPoint, trendEquation } from "../core/regression";
+import { colLetter } from "../core/formula";
 import type { ChartData } from "./series";
 import { lastFrames, toAxis } from "./geometry";
 
-/**
- * Точки серии в выбранных строках.
- * @param data данные графика
- * @param seriesKey ключ серии
- * @param rows строки
- * @returns точки (x, y) в данных
- */
-export function pointsOf(data: ChartData, seriesKey: string, rows: Set<number>): XY[] {
-  const s = data.series.find((x) => x.key === seriesKey);
-  return s ? s.points.filter((p) => rows.has(p.row)).map((p) => ({ x: p.x, y: p.y })) : [];
+type Trend = NonNullable<LineDef["trend"]>;
+
+function fitPoints(chart: ChartDef, data: ChartData, seriesKey: string, rows: number[], fit: FitType) {
+  const selected = new Set(rows);
+  return data.series.find((s) => s.key === seriesKey)?.points.filter(
+    (p) => selected.has(p.row) && isFitPoint(p, fit, chart.xLog, chart.yLog),
+  ) ?? [];
+}
+
+export function trendSamples(chart: ChartDef, data: ChartData, trend: Trend): NonNullable<Trend["samples"]> {
+  return trend.samples ?? fitPoints(chart, data, trend.seriesKey, trend.rows, trend.fit).map((p) => [p.row, p.x, p.y]);
+}
+
+export function trendRowRanges(samples: NonNullable<Trend["samples"]>): string {
+  const rows = [...new Set(samples.map(([row]) => row + 1))].sort((a, b) => a - b);
+  const spans: string[] = [];
+  for (let i = 0; i < rows.length; i++) {
+    const first = rows[i]!;
+    let last = first;
+    while (rows[i + 1] === last + 1) last = rows[++i]!;
+    spans.push(first === last ? String(first) : `${first}–${last}`);
+  }
+  return spans.join(", ");
+}
+
+export function trendExcelRange(column: number, count: number): string {
+  const letter = colLetter(column);
+  return `$${letter}$2:$${letter}$${count + 1}`;
+}
+
+export function trendExcelTsv(chart: ChartDef, trend: Trend, samples: NonNullable<Trend["samples"]>): string {
+  const xLog = trend.fit === "axis" && chart.xLog;
+  const yLog = trend.fit === "axis" && chart.yLog;
+  const fixed = trend.fixedSlope !== undefined;
+  const fit = { fit: trend.fit, coeffs: trend.coeffs, r2: trend.r2, xLog: chart.xLog, yLog: chart.yLog };
+  const header = [xLog ? "lg(X)" : "X", yLog ? "lg(Y)" : "Y"];
+  if (fixed) header.push("Y тренда");
+  const rows = samples.map(([, x, y]) => {
+    const values = [toAxis(x, xLog), toAxis(y, yLog)];
+    if (fixed) values.push(toAxis(evalTrend(fit, x), yLog));
+    return values.map((v) => String(v).replace(".", ",")).join("\t");
+  });
+  return [header.join("\t"), ...rows].join("\n");
 }
 
 /**
@@ -42,16 +76,20 @@ export function makeTrend(
   degree: number,
   fixedSlope?: number,
 ): Partial<LineDef> | string {
-  const pts = pointsOf(data, seriesKey, new Set(rows));
+  const pts = fitPoints(chart, data, seriesKey, rows, fit);
   const t = fitTrend(pts, fit, { xLog: chart.xLog, yLog: chart.yLog, degree, fixedSlope });
   if (!t) return "Недостаточно подходящих точек для аппроксимации";
-  const trend = { fit, degree, fixedSlope, seriesKey, rows, coeffs: t.coeffs, r2: t.r2 };
+  const trend: Trend = { fit, degree, fixedSlope, seriesKey, rows, samples: pts.map((p) => [p.row, p.x, p.y]), coeffs: t.coeffs, r2: t.r2 };
   if (fit !== "axis") return { trend, p1: undefined, p2: undefined };
   const a = t.coeffs[0] ?? 0;
   const b = t.coeffs[1] ?? 0;
-  const xs = pts.map((p) => toAxis(p.x, chart.xLog)).filter(Number.isFinite);
-  const x0 = Math.min(...xs);
-  const x1 = Math.max(...xs);
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  for (const p of pts) {
+    const x = toAxis(p.x, chart.xLog);
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+  }
   return { trend, p1: { x: x0, y: a * x0 + b }, p2: { x: x1, y: a * x1 + b } };
 }
 
@@ -79,7 +117,7 @@ export function lineStats(l: LineDef, chart: ChartDef, data: ChartData, selected
   }
   if (l.trend && l.trend.fit !== "axis") {
     const t = { fit: l.trend.fit, coeffs: l.trend.coeffs, r2: l.trend.r2, xLog: chart.xLog, yLog: chart.yLog };
-    return { equation: trendEquation(t), slope: null, intercept: null, angleDeg: null, r2: l.trend.r2, points: l.trend.rows.length };
+    return { equation: trendEquation(t), slope: null, intercept: null, angleDeg: null, r2: l.trend.r2, points: trendSamples(chart, data, l.trend).length };
   }
   if (!l.p1 || !l.p2) return { equation: "—", slope: null, intercept: null, angleDeg: null, r2: null, points: 0 };
   const dx = l.p2.x - l.p1.x;
@@ -95,7 +133,7 @@ export function lineStats(l: LineDef, chart: ChartDef, data: ChartData, selected
     if (angle < -90) angle += 180;
   }
   let r2: number | null = l.trend ? l.trend.r2 : null;
-  let points = l.trend ? l.trend.rows.length : 0;
+  let points = l.trend ? trendSamples(chart, data, l.trend).length : 0;
   if (!l.trend && selected.size > 1 && Number.isFinite(a)) {
     // R² выделенных точек относительно этой прямой (по первой серии с выделенными точками).
     const s = data.series.find((x) => x.studyId === chart.studyId && x.points.some((p) => selected.has(p.row)));

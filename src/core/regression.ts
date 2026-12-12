@@ -96,6 +96,14 @@ function rSquared(ys: number[], fs: number[]): number {
 
 const lg = (v: number, on: boolean): number => (on ? Math.log10(v) : v);
 
+/** Проверить применимость точки к выбранной аппроксимации. */
+export function isFitPoint(p: XY, fit: FitType, xLog: boolean, yLog: boolean): boolean {
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
+  const positiveX = fit === "power" || fit === "log" || (fit === "axis" && xLog);
+  const positiveY = fit === "power" || fit === "exp" || (fit === "axis" && yLog);
+  return (!positiveX || p.x > 0) && (!positiveY || p.y > 0);
+}
+
 /**
  * Построить тренд по точкам.
  * @param points точки в данных (не в лог-координатах)
@@ -109,14 +117,12 @@ export function fitTrend(
   opts: { xLog: boolean; yLog: boolean; degree?: number; fixedSlope?: number },
 ): TrendFit | null {
   const { xLog, yLog } = opts;
-  const finite = points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  const finite = points.filter((p) => isFitPoint(p, fit, xLog, yLog));
   const need = fit === "poly" ? (opts.degree ?? 2) + 1 : opts.fixedSlope !== undefined ? 1 : 2;
   const base = { fit, xLog, yLog };
   switch (fit) {
     case "axis": {
-      const pts = finite
-        .filter((p) => (!xLog || p.x > 0) && (!yLog || p.y > 0))
-        .map((p) => ({ x: lg(p.x, xLog), y: lg(p.y, yLog) }));
+      const pts = finite.map((p) => ({ x: lg(p.x, xLog), y: lg(p.y, yLog) }));
       if (pts.length < need) return null;
       const [a, b] = linreg(pts, opts.fixedSlope);
       return { ...base, coeffs: [a, b], r2: rSquared(pts.map((p) => p.y), pts.map((p) => a * p.x + b)) };
@@ -127,20 +133,20 @@ export function fitTrend(
       return { ...base, coeffs: [a, b], r2: rSquared(finite.map((p) => p.y), finite.map((p) => a * p.x + b)) };
     }
     case "power": {
-      const pts = finite.filter((p) => p.x > 0 && p.y > 0);
+      const pts = finite;
       if (pts.length < need) return null;
       const [n, lnc] = linreg(pts.map((p) => ({ x: Math.log(p.x), y: Math.log(p.y) })), opts.fixedSlope);
       const c = Math.exp(lnc);
       return { ...base, coeffs: [c, n], r2: rSquared(pts.map((p) => p.y), pts.map((p) => c * p.x ** n)) };
     }
     case "log": {
-      const pts = finite.filter((p) => p.x > 0);
+      const pts = finite;
       if (pts.length < need) return null;
       const [a, b] = linreg(pts.map((p) => ({ x: Math.log(p.x), y: p.y })));
       return { ...base, coeffs: [a, b], r2: rSquared(pts.map((p) => p.y), pts.map((p) => a * Math.log(p.x) + b)) };
     }
     case "exp": {
-      const pts = finite.filter((p) => p.y > 0);
+      const pts = finite;
       if (pts.length < need) return null;
       const [k, lnc] = linreg(pts.map((p) => ({ x: p.x, y: Math.log(p.y) })));
       const c = Math.exp(lnc);

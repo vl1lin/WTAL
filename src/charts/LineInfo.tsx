@@ -7,12 +7,13 @@
  */
 import { useMemo } from "react";
 import { useApp, selKeyOf } from "../store";
-import { buildChartData } from "./series";
-import { lineStats, makeTrend } from "./trend";
+import { buildChartData, buildChartDataAllSeries } from "./series";
+import { lineStats, makeTrend, trendSamples } from "./trend";
 import { fmt, FIT_LABELS } from "../core/regression";
 import type { FitType } from "../core/types";
 import { toSI } from "../core/units";
 import { representativeRate } from "../core/welltest";
+import { TrendExcel } from "./TrendExcel";
 import { Icon } from "../ui/icons";
 
 export function LineInfo() {
@@ -27,15 +28,19 @@ export function LineInfo() {
   const chart = project.charts.find((c) => c.id === sel?.chartId);
   const line = chart?.lines.find((l) => l.id === sel?.lineId);
   const data = useMemo(() => (chart ? buildChartData(chart, project) : null), [chart, project]);
-  if (!show || !chart || !line || !data) return null;
-  const stats = lineStats(line, chart, data, new Set(selection ?? []));
+  const sourceData = useMemo(() => {
+    if (!chart || !line?.trend || data?.series.some((s) => s.key === line.trend?.seriesKey)) return data;
+    return buildChartDataAllSeries(chart, project);
+  }, [chart, line?.trend?.seriesKey, data, project]);
+  if (!show || !chart || !line || !data || !sourceData) return null;
+  const stats = lineStats(line, chart, sourceData, new Set(selection ?? []));
   const study = project.studies.find((s) => s.id === chart.studyId);
   const sqrtChart = (chart.kind === "flex" && chart.timeFn === "sqrt") || (chart.kind === "columns");
   const canSendInvariant = sqrtChart && !chart.xLog && !chart.yLog && stats.slope !== null && !chart.normalizeByRate;
 
   const refit = (fit: FitType, degree: number, fixed?: number): void => {
     if (!line.trend) return;
-    const r = makeTrend(chart, data, line.trend.seriesKey, line.trend.rows, fit, degree, fixed);
+    const r = makeTrend(chart, sourceData, line.trend.seriesKey, line.trend.rows, fit, degree, fixed);
     if (typeof r === "string") alert(r);
     else st.updateLine(chart.id, line.id, r);
   };
@@ -86,6 +91,13 @@ export function LineInfo() {
           </>
         )}
       </dl>
+      {line.trend && (
+        <TrendExcel
+          key={`${line.id}:${line.trend.fit}:${line.trend.degree}:${line.trend.fixedSlope}`}
+          chart={chart} trend={line.trend} samples={trendSamples(chart, sourceData, line.trend)}
+          seriesName={sourceData.series.find((s) => s.key === line.trend?.seriesKey)?.name}
+        />
+      )}
       {line.trend && (
         <div className="col gap">
           <label className="lbl">

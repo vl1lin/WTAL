@@ -1,54 +1,47 @@
-import { GENERALIZED_X_LABEL, sheetOf } from "../charts/series";
+import { COMBINED_X_LABEL, sheetOf } from "../charts/series";
 import { newChart, uid } from "../core/factory";
-import { generalizedPoints } from "../core/generalized";
+import { relativeCombinedPoints } from "../core/generalized";
 import type { ChartDef, Column, Study } from "../core/types";
-import { fromSI } from "../core/units";
-import { baseData } from "../core/welltest";
+import { fromSI, toSI } from "../core/units";
 
 interface InputSeries {
   name: string;
   xColumn: Column;
   yColumn: Column;
-  timeUnit: string;
+  timeUnit: string; // единица под корнем, например h для √ч
   pressureUnit: string;
   rateM3s: number;
   color: string;
 }
 
-/** Сшить сырые серии времени и давления и сохранить результат в таблице построителя. */
+/** Наложить относительные серии MR Sup(√Δt) и давления из выгрузок. */
 export function combineBuilderSeries(study: Study, input: InputSeries[]):
   { chart: ChartDef; columns: Column[] } | { error: string } {
   if (input.length < 2) return { error: "Выберите хотя бы две серии." };
   const sheet = sheetOf(study);
   const columns: Column[] = [];
   const yColumns: NonNullable<ChartDef["yColumns"]> = [];
-  const pressureRateFactor = fromSI(1, "pressure", "atm") / fromSI(1, "rate", "m3/d");
-  let offsetX = 0;
-  let offsetY = 0;
 
   for (const { name, xColumn, yColumn, timeUnit, pressureUnit, rateM3s, color } of input) {
-    const source: Study = {
-      ...study,
-      columns: [
-        { ...xColumn, quantity: "time", unit: timeUnit },
-        { ...yColumn, quantity: "pressure", unit: pressureUnit },
-      ],
-      roles: { time: xColumn.id, pressure: yColumn.id },
-      rateColumns: [],
-      rateRoles: {},
-    };
-    const result = generalizedPoints(baseData(source, sheet), 0, rateM3s);
-    if (!result.points) return { error: `«${name}». ${result.error}` };
-
-    const x = result.points.map((p) => offsetX + fromSI(p.time_s, "time", "h"));
-    const y = result.points.map((p) => offsetY + p.normalizedPressure * pressureRateFactor);
-    offsetX = x[x.length - 1]!;
-    offsetY = y[y.length - 1]!;
+    const rate = fromSI(rateM3s, "rate", "m3/d");
+    if (!Number.isFinite(rate) || rate === 0) return { error: `«${name}». Укажите ненулевой дебит.` };
+    const xFactor = Math.sqrt(fromSI(toSI(1, "time", timeUnit), "time", "h"));
+    const xs = sheet.numeric(xColumn.id);
+    const ys = sheet.numeric(yColumn.id);
+    const points: { x: number; y: number }[] = [];
+    xs.forEach((x, i) => {
+      const y = ys[i];
+      if (y !== undefined && Number.isFinite(x) && Number.isFinite(y)) {
+        points.push({ x: x * xFactor, y: fromSI(toSI(y, "pressure", pressureUnit), "pressure", "atm") });
+      }
+    });
+    if (points.length < 2) return { error: `«${name}». Нужны хотя бы две числовые пары X и давления.` };
+    const relative = relativeCombinedPoints(points, rate);
     const toColumn = (name: string, values: number[]): Column => ({
       id: uid(), name, quantity: "other", unit: "-", cells: values.map(String),
     });
-    const outputX = toColumn(GENERALIZED_X_LABEL, x);
-    const outputY = toColumn(name, y);
+    const outputX = toColumn(COMBINED_X_LABEL, relative.map((p) => p.x));
+    const outputY = toColumn(name, relative.map((p) => p.y));
     columns.push(outputX, outputY);
     yColumns.push({ columnId: outputY.id, xColumnId: outputX.id, color, marker: "line" });
   }

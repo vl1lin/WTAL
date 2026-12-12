@@ -41,7 +41,7 @@ describe("обобщённый и совмещённый графики", () => 
     ]);
   });
 
-  it("сшивает исследования в выбранном порядке и сохраняет этот порядок в проекте", () => {
+  it("накладывает исследования с нуля и сохраняет порядок серий в проекте", () => {
     const a = study("A", [1, 2], [10, 20], [[1, 100]]);
     const b = study("B", [10, 13], [50, 42], [[10, 40]]);
     const c = study("C", [25, 30], [80, 95], [[25, 300]]);
@@ -52,13 +52,13 @@ describe("обобщённый и совмещённый графики", () => 
     expect(restored.continuationStudyIds).toEqual(["C", "B"]);
     const data = buildChartData(restored, saved);
     expect(data.series.map((s) => s.name)).toEqual(["A", "C", "B"]);
-    expect(data.series[1]?.points[0]).toMatchObject({ x: 1, y: expect.closeTo(0.1) });
-    expect(data.series[2]?.points[0]).toMatchObject({ x: 6, y: expect.closeTo(0.15) });
-    expect(data.series[2]?.points[1]).toMatchObject({ x: 9, y: expect.closeTo(-0.05) });
+    expect(data.series[1]?.points[0]).toMatchObject({ x: 0, y: 0 });
+    expect(data.series[2]?.points[0]).toMatchObject({ x: 0, y: 0 });
+    expect(data.series[2]?.points[1]).toMatchObject({ x: Math.sqrt(3), y: expect.closeTo(-0.2) });
   });
 
   it("делит приращение каждого исследования на введённый дебит и сохраняет нормировки", () => {
-    const a = study("A", [1, 2, 3], [10, 20, 30], [[1, 600], [2, 900]]);
+    const a = study("A", [1, 2, 3], [10, 20, 30], [[0, 600], [1, 900]]);
     const b = study("B", [10, 12], [50, 90]);
     const chart = newChart("combined", a.id, {
       continuationStudyIds: ["B"],
@@ -72,12 +72,12 @@ describe("обобщённый и совмещённый графики", () => 
     expect(data.warning).toBeUndefined();
     expect(data.series[0]?.points).toEqual([
       { x: 0, y: 0, row: 0 },
-      { x: 1, y: expect.closeTo(0.1), row: 1 },
-      { x: 2, y: expect.closeTo(0.2), row: 2 },
+      { x: expect.closeTo(2 * Math.sqrt(2) - 1), y: expect.closeTo(0.1), row: 1 },
+      { x: expect.closeTo(2 * Math.sqrt(3) + Math.sqrt(2) - 2), y: expect.closeTo(0.2), row: 2 },
     ]);
     expect(data.series[1]?.points).toEqual([
-      { x: 2, y: expect.closeTo(0.2), row: 0 },
-      { x: 4, y: expect.closeTo(0.4), row: 1 },
+      { x: 0, y: 0, row: 0 },
+      { x: Math.sqrt(2), y: expect.closeTo(0.2), row: 1 },
     ]);
   });
 

@@ -37,7 +37,7 @@ describe("удаление графика построителя", () => {
 });
 
 describe("совмещённый график в построителе", () => {
-  it("делит давление на дебит каждой серии, переводит единицы и переносит начальную точку", async () => {
+  it("делит давление на дебит, приводит единицы и обнуляет каждую серию без сортировки X", async () => {
     const { buildChartData } = await import("../charts/series");
     const { toSI } = await import("../core/units");
     const { useApp } = await import("../store");
@@ -47,8 +47,8 @@ describe("совмещённый график в построителе", () => 
     const col = (id: string, cells: string[]) => ({ id, name: id, quantity: "other" as const, unit: "-", cells });
     const firstX = col("t1", ["1", "2"]);
     const firstY = col("p1", ["10", "20"]);
-    const secondX = col("t2", ["120", "240", ""]);
-    const secondY = col("p2", ["50", "90", "100"]);
+    const secondX = col("t2", ["12", "24", "18", ""]);
+    const secondY = col("p2", ["50", "90", "80", "100"]);
     const original = newChart("columns", studyId, {
       xColumn: firstX.id,
       yColumns: [{ columnId: firstY.id, color: "#000", marker: "line" }],
@@ -63,10 +63,14 @@ describe("совмещённый график в построителе", () => 
     st.builderAddData(studyId, result.columns, result.chart);
     const project = useApp.getState().project;
     const data = buildChartData(result.chart, project);
-    expect(data.yLabel).toBe("Накопленное Δp/q, атм/(м³/сут)");
+    expect(data.yLabel).toBe("Относительное p/Q, атм/(м³/сут)");
     expect(data.series.map((s) => s.name)).toEqual(["Первая", "Вторая"]);
     expect(data.series[0]?.points).toEqual([{ x: 0, y: 0, row: 0 }, { x: 1, y: expect.closeTo(0.1), row: 1 }]);
-    expect(data.series[1]?.points).toEqual([{ x: 1, y: expect.closeTo(0.1), row: 0 }, { x: 3, y: expect.closeTo(0.3), row: 1 }]);
+    expect(data.series[1]?.points).toEqual([
+      { x: 0, y: 0, row: 0 },
+      { x: expect.closeTo(12 / Math.sqrt(60)), y: expect.closeTo(0.2), row: 1 },
+      { x: expect.closeTo(6 / Math.sqrt(60)), y: expect.closeTo(0.15), row: 2 },
+    ]);
     expect(buildChartData(original, project).series[0]?.points[1]).toEqual({ x: 2, y: 20, row: 1 });
     st.removeChart(result.chart.id);
     expect(useApp.getState().project.studies.find((s) => s.id === studyId)?.columns.map((c) => c.id))

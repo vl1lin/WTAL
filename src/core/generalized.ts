@@ -79,3 +79,11 @@ export function generalizedPoints(base: BaseData, rateBeforeM3s: number, overrid
   }
   return { points };
 }
+
+/** Обнулить одну серию по первой точке. X — MR Sup(√Δt) в √ч, Y — давление в атм. */
+export function relativeCombinedPoints<T extends { x: number; y: number }>(points: T[], rateM3d: number): T[] {
+  const first = points[0];
+  if (!first || !Number.isFinite(rateM3d) || rateM3d === 0) return [];
+  const normalizedStart = first.y / rateM3d;
+  return points.map((p) => ({ ...p, x: p.x - first.x, y: p.y / rateM3d - normalizedStart }));
+}

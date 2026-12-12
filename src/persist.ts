@@ -131,6 +131,7 @@ const projectSchema = z.object({
               fixedSlope: z.number().optional(),
               seriesKey: z.string(),
               rows: z.array(z.number()),
+              samples: z.array(z.tuple([z.number(), z.number(), z.number()])).optional(),
               coeffs: z.array(z.number()),
               r2: z.number(),
             })
